@@ -26,17 +26,29 @@ import useDocumentMeta from '../hooks/useDocumentMeta.js';
 
 const SECTIONS = [
   { id: 'hero',      num: '00', label: 'Intro' },
-  { id: 'about',     num: '01', label: 'What it is' },
-  { id: 'features',  num: '02', label: 'What you do' },
-  { id: 'gallery',   num: '03', label: 'Screens' },
-  { id: 'tech',      num: '04', label: 'Tech tree' },
-  { id: 'roadmap',   num: '05', label: 'Roadmap' },
-  { id: 'honest',    num: '06', label: 'Early Access' },
-  { id: 'play',      num: '07', label: 'Play it' }
+  { id: 'trailer',   num: '01', label: 'Trailer' },
+  { id: 'about',     num: '02', label: 'What it is' },
+  { id: 'features',  num: '03', label: 'What you do' },
+  { id: 'gallery',   num: '04', label: 'Screens' },
+  { id: 'contest',   num: '05', label: 'Film it' },
+  { id: 'tech',      num: '06', label: 'Tech tree' },
+  { id: 'roadmap',   num: '07', label: 'Roadmap' },
+  { id: 'honest',    num: '08', label: 'Early Access' },
+  { id: 'play',      num: '09', label: 'Play it' }
 ];
 
 const STEAM_URL = 'https://store.steampowered.com/app/1602810/';
 const CASE_STUDY = '/projects/metaverse-origins';
+// The invite Wes gave on Nov 20 2026 expires Dec 21 2026 (Discord's 30-day
+// default): swap in a never-expiring one when he makes it.
+const DISCORD_URL = 'https://discord.gg/rxdD4DfcP';
+// The trailer (the promo film's fourth cut, 1:56). The embed is the
+// privacy-enhanced youtube-nocookie host, which the nginx CSP frame-src
+// allows (hello-world/nginx/security-headers-snippet.conf).
+const TRAILER_ID = 'aY75C1CVi_c';
+const TRAILER_URL = `https://www.youtube.com/watch?v=${TRAILER_ID}`;
+// The camera guide for the promo contest (MO57 Docs/Promo/Filming_Guide.pdf).
+const FILMING_GUIDE = '/metaverse/metaverse-filming-guide.pdf';
 
 const FEATURES = [
   {
@@ -68,6 +80,26 @@ const FEATURES = [
 
 const SHOTS = [
   {
+    src: '/metaverse/metaverse-shore-evening.jpg',
+    caption: 'Evening on a stony shore. The trees stand on little islands in the shallows.'
+  },
+  {
+    src: '/metaverse/metaverse-shore-midday.jpg',
+    caption: 'The same shore at midday.'
+  },
+  {
+    src: '/metaverse/metaverse-night-beach.jpg',
+    caption: 'Night on the beach: the moon, the stars, and an aurora over the sea.'
+  },
+  {
+    src: '/metaverse/metaverse-sand-beach.jpg',
+    caption: 'A sand beach with snow on the mountains across the water.'
+  },
+  {
+    src: '/metaverse/metaverse-gorge.jpg',
+    caption: 'A narrow gorge between mossy rock walls.'
+  },
+  {
     src: '/metaverse/metaverse-keyart.jpg',
     caption: 'Alpine-heath ridge at golden hour. The terrain is generated, not hand-placed.'
   },
@@ -77,7 +109,9 @@ const SHOTS = [
   },
   {
     src: '/metaverse/metaverse-vertical.jpg',
-    caption: 'Backlit treeline. All screenshots are in-engine, from the game itself.'
+    caption: 'Backlit treeline. All screenshots are in-engine, from the game itself.',
+    // A portrait capsule with the logo at its top: the 16:9 frame shows its treeline.
+    position: '50% 88%'
   }
 ];
 
@@ -300,10 +334,84 @@ export default function MetaverseGame() {
             >
               Play on Steam ↗
             </Button>
+            <Button
+              as="a"
+              href={DISCORD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="secondary"
+              size="lg"
+            >
+              Join the Discord ↗
+            </Button>
             <Button as={Link} to={CASE_STUDY} variant="secondary" size="lg">
               How it's built
             </Button>
           </div>
+        </Container>
+      </section>
+
+      {/* ============================== Trailer ============================== */}
+      <section
+        id="trailer"
+        style={{
+          paddingTop: space['3xl'],
+          paddingBottom: space['3xl'],
+          borderBottom: `1px solid ${colors.borderSubtle}`
+        }}
+      >
+        <Container>
+          <HudLabel tone="magenta">Trailer</HudLabel>
+          <h2
+            style={{
+              fontFamily: fonts.heading,
+              fontSize: 'clamp(1.6rem, 3vw, 2.4rem)',
+              fontWeight: fontWeights.bold,
+              lineHeight: 1.15,
+              letterSpacing: '-0.015em',
+              margin: `${space.md} 0 0`,
+              color: colors.text
+            }}
+          >
+            Two minutes of the game.
+          </h2>
+          <Card
+            padding={0}
+            style={{ overflow: 'hidden', marginTop: space['2xl'] }}
+          >
+            <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', background: colors.bg }}>
+              <iframe
+                src={`https://www.youtube-nocookie.com/embed/${TRAILER_ID}`}
+                title="Metaverse: Origins gameplay trailer"
+                loading="lazy"
+                allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerPolicy="strict-origin-when-cross-origin"
+                allowFullScreen
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }}
+              />
+            </div>
+          </Card>
+          <p
+            style={{
+              margin: `${space.md} 0 0`,
+              maxWidth: '72ch',
+              fontSize: fontSizes.sm,
+              color: colors.textSecondary,
+              lineHeight: 1.65
+            }}
+          >
+            Every gameplay shot is the game itself. The pods falling from space
+            and the titles are CG, and the hut going up is a time-lapse:
+            building it takes much longer in the game.{' '}
+            <a
+              href={TRAILER_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: colors.accent }}
+            >
+              Watch it on YouTube ↗
+            </a>
+          </p>
         </Container>
       </section>
 
@@ -429,6 +537,7 @@ export default function MetaverseGame() {
                 style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}
               >
                 <Card padding={0} interactive style={{ overflow: 'hidden' }}>
+                  {/* One 16:9 frame for every shot so the grid's rows line up; the click opens the whole image. */}
                   <img
                     src={shot.src}
                     alt={shot.caption}
@@ -436,7 +545,9 @@ export default function MetaverseGame() {
                     style={{
                       display: 'block',
                       width: '100%',
-                      height: 'auto',
+                      aspectRatio: '16 / 9',
+                      objectFit: 'cover',
+                      objectPosition: shot.position || '50% 50%',
                       background: colors.bg
                     }}
                   />
@@ -454,6 +565,86 @@ export default function MetaverseGame() {
                 </Card>
               </a>
             ))}
+          </div>
+        </Container>
+      </section>
+
+      {/* ============================== Promo contest ============================== */}
+      <section
+        id="contest"
+        style={{
+          paddingTop: space['3xl'],
+          paddingBottom: space['3xl'],
+          borderBottom: `1px solid ${colors.borderSubtle}`
+        }}
+      >
+        <Container narrow>
+          <HudLabel tone="corona">Film it</HudLabel>
+          <h2
+            style={{
+              fontFamily: fonts.heading,
+              fontSize: 'clamp(1.6rem, 3vw, 2.4rem)',
+              fontWeight: fontWeights.bold,
+              lineHeight: 1.15,
+              letterSpacing: '-0.015em',
+              margin: `${space.md} 0 0`,
+              color: colors.text
+            }}
+          >
+            Make the next trailer.
+          </h2>
+          <p
+            style={{
+              margin: `${space.md} 0 0`,
+              fontSize: fontSizes.md,
+              color: colors.textSecondary,
+              lineHeight: 1.75
+            }}
+          >
+            I am running a promo video contest. Make a video of the game, the
+            community votes on the entries in the Discord, and the winner gets
+            $200 and their video becomes the trailer on the Steam store page.
+            Everyone who enters gets a free copy of the game. The rules, the
+            dates and the vote are in the Discord.
+          </p>
+          <p
+            style={{
+              margin: `${space.md} 0 0`,
+              fontSize: fontSizes.md,
+              color: colors.textSecondary,
+              lineHeight: 1.75
+            }}
+          >
+            The game has camera tools built in for this. The filming guide
+            walks through all of them: developer mode, the console, first
+            person, flying, smooth cinema camera moves between two marks, and
+            F1 to take the HUD off the screen.
+          </p>
+          <div
+            style={{
+              display: 'flex',
+              gap: space.md,
+              flexWrap: 'wrap',
+              marginTop: space.xl
+            }}
+          >
+            <Button
+              as="a"
+              href={FILMING_GUIDE}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Filming guide (PDF, 3 MB)
+            </Button>
+            <Button
+              as="a"
+              href={DISCORD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="secondary"
+            >
+              Join the Discord ↗
+            </Button>
           </div>
         </Container>
       </section>
@@ -732,7 +923,8 @@ export default function MetaverseGame() {
             }}
           >
             It is on Steam now, under active development. Wishlisting helps it
-            get seen, and buying in early means you shape where it goes.
+            get seen, buying in early means you shape where it goes, and the
+            Discord is where bug reports and ideas land first.
           </p>
           <div
             style={{
@@ -751,6 +943,16 @@ export default function MetaverseGame() {
               size="lg"
             >
               Play on Steam ↗
+            </Button>
+            <Button
+              as="a"
+              href={DISCORD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              variant="secondary"
+              size="lg"
+            >
+              Join the Discord ↗
             </Button>
             <Button as={Link} to="/projects" variant="secondary" size="lg">
               See the rest of my work
