@@ -90,8 +90,9 @@ export default function Footer() {
                 maxWidth: '32ch'
               }}
             >
-              Tech consulting and software solutions for businesses and
-              freelancers who want clean code and reliable systems.
+              Applied AI research and private AI deployment, plus the
+              software and infrastructure around it, for teams whose data
+              has to stay in the building.
             </p>
           </div>
 
@@ -99,6 +100,8 @@ export default function Footer() {
             <FooterHeading>Site</FooterHeading>
             <FooterLink to="/services">Services</FooterLink>
             <FooterLink to="/projects">Projects</FooterLink>
+            <FooterLink to="/projects/aphelion">Aphelion (local AI app)</FooterLink>
+            <FooterLink to="/syzygy">Syzygy (AI document workspace)</FooterLink>
             <FooterLink to="/metaverse">Metaverse: Origins (game)</FooterLink>
             <FooterLink to="/blog">Blog</FooterLink>
             <FooterLink to="/about">About</FooterLink>
@@ -122,7 +125,7 @@ export default function Footer() {
               (360) 850-7876
             </FooterExternal>
             <FooterExternal
-              href="https://github.com/penpro/WebDevClass"
+              href="https://github.com/penpro"
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -187,7 +190,7 @@ export default function Footer() {
                 display: 'inline-block'
               }}
             />
-            Reliable code. Real impact.
+            Private AI. Actually deployed.
           </span>
         </div>
       </Container>

@@ -2,11 +2,12 @@
 // the most text-heavy page on the site and shouldn't sprawl across a
 // 1180px viewport.
 //
-// Voice note: this page leads with founder/operator credibility and
-// systems credibility, not "I built a side project once." Penumbra
-// Tech is the latest in a chain of practices that go back to 2016, and
-// the engineering instincts come from a decade in environments where
-// "probably fine" wasn't an acceptable standard.
+// Voice note: this page leads with applied AI (research and private
+// deployment), backed by founder/operator and systems credibility.
+// Penumbra Tech is the latest in a chain of practices that go back to
+// 2016, and the engineering instincts come from a decade in
+// environments where "probably fine" wasn't an acceptable standard.
+// Client names stay generic here (public page); the resume names them.
 
 import { Link } from 'react-router-dom'
 import {
@@ -39,27 +40,37 @@ const SECTIONS = [
 
 const PILLARS = [
   {
+    title: 'Researcher',
+    body:
+      'I measure a model before I trust it. Determinism checks first, then an eval set, a baseline, and a judge that is itself checked. The report keeps the negative results, because "it does not help" is a finding too.'
+  },
+  {
+    title: 'Deployer',
+    body:
+      'A model is only useful once it runs where the work is: on the client\'s hardware, against their documents, used by their staff. I take it the whole way, and it stays up after I leave.'
+  },
+  {
     title: 'Engineer',
     body:
-      'I write production code, not slides about code. SQL through React. Linux through user interface. AWS through deployment. I care about whether the thing works after someone else has to use it.'
-  },
-  {
-    title: 'Problem solver',
-    body:
-      'When a system is broken, the useful question is rarely "which library should we add?" It\'s "what constraint are we actually fighting?" I\'m comfortable in unfamiliar codebases, half-documented systems, and projects where the problem is spread across software, infrastructure, people, and process.'
-  },
-  {
-    title: 'Maker',
-    body:
-      'Software, photography, game systems, hardware tinkering, documentation, physical builds: they all train the same muscle, turning vague intent into working structure. The cross-pollination is part of the point.'
+      'I write production code, not slides about code. Rust and TypeScript for AI apps, React and Express for the web, AWS and real networks underneath. When a system is broken, the useful question is "what constraint are we actually fighting?"'
   }
 ]
 
 const PROOFS = [
   {
+    signal: 'AI work',
+    detail:
+      'Private LLM deployment on client hardware, in use at a law office. Open-source AI apps Aphelion and Syzygy. An eval harness for SDXL (Precognition). Agent-driven test harnesses and multi-agent code audits.'
+  },
+  {
     signal: 'Founder / operator',
     detail:
       'Founder of Penumbra Group, Penumbra PC, and Penumbra Productions, running customer-facing technical work since 2016.'
+  },
+  {
+    signal: 'Deployments',
+    detail:
+      'A 16-school district Wi-Fi network (150+ access points, about 6,000 Chromebooks), technology builds for 20+ new stores of a national coffee chain, and five offices in Class A medical buildings. Zero callbacks.'
   },
   {
     signal: 'Systems background',
@@ -69,7 +80,7 @@ const PROOFS = [
   {
     signal: 'Current stack',
     detail:
-      'Full-stack web (React + Express + MySQL), AWS (EC2 / Lambda / DynamoDB / S3 / CloudFront), Linux operations, Unreal Engine C++, performance & reliability work.'
+      'llama.cpp and local models, Python, Rust (Tauri), TypeScript and React, Node and Express, MySQL, AWS (EC2 / Lambda / DynamoDB / S3 / CloudFront), MCP, Unreal Engine C++.'
   },
   {
     signal: 'Recognition',
@@ -77,7 +88,8 @@ const PROOFS = [
   },
   {
     signal: 'Education',
-    detail: 'Computer Science BS coursework, Olympic College.'
+    detail:
+      'B.S. Computer Science, Olympic College (expected Fall 2027). Preparing with my advisors to go straight into a PhD in AI research.'
   },
   {
     signal: 'Entity',
@@ -87,9 +99,9 @@ const PROOFS = [
 
 export default function About() {
   useDocumentMeta({
-    title: 'About Wesley Weaver Jr., generalist engineer | Penumbra Tech',
+    title: 'About Wesley Weaver Jr., applied AI engineer | Penumbra Tech',
     description:
-      "Single-engineer consulting practice run by Wesley Weaver Jr. Navy nuclear pipeline background, founder of Penumbra Group / PC / Productions since 2016, based in Kitsap County WA. The engineer who works in the seams between front-end, back-end, cloud, and operations.",
+      "Applied AI practice run by Wesley Weaver Jr.: AI research and private LLM deployment, backed by ten years of customer deployments and a Navy nuclear background. Founder of Penumbra Group / PC / Productions since 2016, based in Kitsap County WA.",
     canonical: 'https://penumbra-tech.com/about'
   })
   return (
@@ -150,7 +162,7 @@ export default function About() {
               color: colors.text
             }}
           >
-            One engineer, generalist by choice.
+            One engineer, from AI research to the server room.
           </h1>
           <img
             src="/wesley.jpg"
@@ -184,8 +196,7 @@ export default function About() {
         <div id="story">
         <Prose>
           <p>
-            Penumbra Tech is the single-engineer consulting and software
-            practice of{' '}
+            Penumbra Tech is the applied AI practice of{' '}
             <a
               href="https://www.linkedin.com/in/wesley-weaver-31726629/"
               target="_blank"
@@ -200,16 +211,15 @@ export default function About() {
           </p>
 
           <p>
-            I&apos;m a deliberate generalist. Most useful software
-            doesn&apos;t live cleanly inside &ldquo;front-end,&rdquo;{' '}
-            &ldquo;back-end,&rdquo; &ldquo;cloud,&rdquo;{' '}
-            &ldquo;database,&rdquo; or &ldquo;operations.&rdquo; It lives
-            in the seams between them: a customer clicks something, a
-            request moves through infrastructure, business logic runs,
-            data changes, the interface responds, and someone has to
-            understand the whole chain well enough to make it reliable.{' '}
+            Most AI projects stall between the demo and production. The
+            gap isn&apos;t the model; it&apos;s the seams around it: what
+            the model actually does on your real tasks, which data it is
+            allowed to touch, the hardware it runs on, the network it sits
+            behind, and the people who have to trust it on a Tuesday
+            morning. Someone has to understand that whole chain well
+            enough to make it reliable.{' '}
             <strong style={{ color: colors.text }}>
-              A generalist optimises the seam.
+              I research the model, then deploy it across the seam.
             </strong>{' '}
             That&apos;s where I work best.
           </p>
@@ -220,8 +230,12 @@ export default function About() {
             <strong style={{ color: colors.text }}>Penumbra PC</strong>, and{' '}
             <strong style={{ color: colors.text }}>
               Penumbra Productions
-            </strong>: years of hands-on technical work with real
-            customers, real deadlines, and real consequences. Before that, I spent more
+            </strong>: years of hands-on technical deployments with real
+            customers, real deadlines, and real consequences, including a
+            16-school district network, technology builds for 20+ new
+            retail stores, and five offices in Class A medical buildings,
+            each finished with
+            zero callbacks. Before that, I spent more
             than a decade in the U.S. Navy nuclear pipeline and related
             technical roles: power plant operations, radiological
             controls, analytical chemistry, LAN administration,
@@ -236,22 +250,73 @@ export default function About() {
             in the right places. I like code that survives contact with
             users. I like infrastructure that can be rebuilt from notes
             instead of mythology. I like finding the actual constraint
-            instead of throwing libraries at symptoms.
+            instead of throwing libraries at symptoms. With AI that means
+            measuring before trusting: no result counts until it
+            reproduces and has been checked against something other than
+            the model&apos;s own opinion.
           </p>
 
           <p>
-            The work I take on tends to fall into four buckets:
-            full-stack web applications, AWS infrastructure, Unreal
-            Engine systems, and performance / reliability work. The{' '}
+            Most of my work is now AI. I build and deploy private LLM
+            systems that run on a client&apos;s own hardware, on my
+            open-source apps{' '}
+            <Link
+              to="/projects/aphelion"
+              style={{ color: colors.accent, textDecoration: 'none' }}
+            >
+              Aphelion
+            </Link>{' '}
+            and{' '}
+            <Link
+              to="/syzygy"
+              style={{ color: colors.accent, textDecoration: 'none' }}
+            >
+              Syzygy
+            </Link>
+            ; one is in use at a law office to keep client information out
+            of the cloud. I run eval-first research such as{' '}
+            <a
+              href="https://github.com/penpro/Precognition"
+              target="_blank"
+              rel="noreferrer noopener"
+              style={{ color: colors.accent, textDecoration: 'none' }}
+            >
+              Precognition
+            </a>
+            , and I build agents that drive real software. The rest is the
+            engineering every deployment needs around it: full-stack web
+            apps, AWS infrastructure, Unreal Engine systems, and
+            performance and reliability work. The{' '}
             <Link
               to="/projects"
               style={{ color: colors.accent, textDecoration: 'none' }}
             >
               projects section
             </Link>{' '}
-            includes live, exercisable examples, including a traditional
-            EC2 stack benchmarked head-to-head against the same idea built
-            serverlessly on Lambda + DynamoDB + S3.
+            has working examples of each.
+          </p>
+
+          <p>
+            Research is where this is heading. I&apos;m finishing my B.S.
+            in Computer Science and working with my advisors to go
+            straight into a PhD, skipping the master&apos;s. My question
+            is who gets to use and shape AI. Most of the best research
+            tools assume a paid cloud subscription and a willingness to
+            send your data away. Syzygy is my first answer: an
+            independent, from-scratch rebuild of{' '}
+            <a
+              href="https://doi.org/10.1145/3772318.3791689"
+              target="_blank"
+              rel="noreferrer noopener"
+              style={{ color: colors.accent, textDecoration: 'none' }}
+            >
+              PolicyPad
+            </a>
+            , K. J. Kevin Feng and Amy X. Zhang&apos;s University of
+            Washington tool for writing the rules an AI follows together,
+            made to run free and locally. It isn&apos;t affiliated with
+            their work; it&apos;s an attempt to put that work within reach
+            of anyone with a computer.
           </p>
 
           <p>

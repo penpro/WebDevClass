@@ -61,6 +61,7 @@ export default function SyzygyHome() {
       'Syzygy is a free, open-source desktop app for collaborative research: ' +
       'local AI over your own documents, research projects, and optional ' +
       'Google Drive folder collaboration using the narrow drive.file scope. ' +
+      'An independent, free, local-first rebuild of the PolicyPad research idea. ' +
       'Sister app to Aphelion, by Penumbra.',
     canonical: 'https://penumbra-tech.com/syzygy'
   });
@@ -180,6 +181,52 @@ export default function SyzygyHome() {
               </div>
             ))}
           </div>
+        </PaperContainer>
+      </section>
+
+      {/* ===================== Where it comes from ===================== */}
+      {/* Provenance and research framing. Credit PolicyPad's authors by
+          name, say plainly that Syzygy is independent and unaffiliated,
+          and never describe in-progress policy features as shipped. */}
+      <section style={{ padding: '3.5rem 0' }}>
+        <PaperContainer narrow>
+          <InkLabel>Where it comes from</InkLabel>
+          <h2 style={{ ...syzH2, marginTop: '0.6em' }}>
+            PolicyPad, made free and local.
+          </h2>
+          <p style={{ color: syz.text2, maxWidth: '62ch' }}>
+            Syzygy grew out of{' '}
+            <a
+              href="https://doi.org/10.1145/3772318.3791689"
+              target="_blank"
+              rel="noreferrer noopener"
+              style={inlineLink}
+            >
+              <em>PolicyPad: Collaborative Prototyping of LLM Policies</em>
+            </a>{' '}
+            (CHI 2026) by K. J. Kevin Feng, with Tzu-Sheng Kuo, Quan Ze
+            (Jim) Chen, Inyoung Cheong, Kenneth Holstein, and Amy X. Zhang,
+            from Feng&rsquo;s doctoral research at the University of
+            Washington. PolicyPad showed that groups of people can write
+            the rules an AI follows together, testing each draft against
+            real conversations.
+          </p>
+          <p style={{ color: syz.text2, maxWidth: '62ch' }}>
+            Its reference implementation needs a paid editor subscription,
+            a hosted collaboration service, a cloud database, and paid
+            model APIs. Syzygy is an attempt to democratize the idea: an
+            independent, from-scratch rebuild that is free, needs no
+            account, and runs its AI on your own computer, so a school, a
+            clinic, or a town council can shape an AI&rsquo;s behavior
+            without a budget or sending its data away.
+          </p>
+          <p style={{ color: syz.text2, maxWidth: '62ch' }}>
+            It is early work and part of the research I am taking into a
+            PhD. Today Syzygy ships the local AI workspace; shared policy
+            drafting and scenario testing are in progress. No PolicyPad
+            code is used, and Syzygy is not affiliated with or endorsed by
+            the PolicyPad authors or the University of Washington.
+          </p>
         </PaperContainer>
       </section>
 

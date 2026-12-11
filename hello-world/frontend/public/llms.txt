@@ -1,6 +1,6 @@
 # Penumbra Tech
 
-> Applied AI practice of Wesley Weaver Jr. Focus: private LLM deployments that keep data on the client's own hardware (built on the open-source Aphelion and Syzygy apps), eval-first AI research, and agents that drive real software, plus the full-stack web apps, AWS infrastructure, Unreal Engine systems, and reliability work around them. Based in Kitsap County, WA. Sole proprietorship.
+> Applied AI practice of Wesley Weaver Jr. Focus: private LLM deployments that keep data on the client's own hardware (built on the open-source Aphelion and Syzygy apps), eval-first AI research, and agents that drive real software, plus the full-stack web apps, AWS infrastructure, Unreal Engine systems, and reliability work around them. Wesley is finishing a B.S. in Computer Science (expected Fall 2027) and preparing to go straight into a PhD in AI research; Syzygy, an independent free and local rebuild of the PolicyPad research tool (Feng et al., CHI 2026, University of Washington), is part of that research. Based in Kitsap County, WA. Sole proprietorship.
 
 The site is a React SPA with server-side pre-rendering, every public route returns fully-rendered HTML, so the prose, code samples, and case studies are all visible without executing JavaScript. The plain-text concatenation of every page is at [/llms-full.txt](https://penumbra-tech.com/llms-full.txt).
 

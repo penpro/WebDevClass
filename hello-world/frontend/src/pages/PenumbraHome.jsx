@@ -123,10 +123,10 @@ const FEATURED = [
   },
   {
     to: '/syzygy',
-    badge: 'AI product · document workspace',
-    title: 'Syzygy: local-first AI for real documents',
+    badge: 'AI research · open access',
+    title: 'Syzygy: PolicyPad, free and local',
     body:
-      'Routes each question to an editable expert rule-set and retrieves only the passages that matter from your own files. Built on the Aphelion engine; an MCP server lets an agent drive the live app.'
+      'An independent, from-scratch rebuild of PolicyPad, a University of Washington research tool (CHI 2026) for writing the rules an AI follows, together. The original needs paid editor, cloud, and model subscriptions; Syzygy aims to run free, with no account, on your own GPU. The local AI workspace ships today; shared policy drafting is in progress.'
   },
   {
     href: 'https://github.com/penpro/Precognition',
@@ -261,7 +261,10 @@ export default function PenumbraHome() {
               </strong>: local LLM systems built on my own open-source
               apps, eval harnesses that measure before anyone trusts a
               result, and the software, cloud, and network infrastructure
-              around them.
+              around them. Alongside the practice, I&apos;m finishing my CS
+              degree and preparing to go straight into a PhD, researching
+              how to put AI tools in everyone&apos;s hands, not only the
+              hands of those who can pay for the cloud.
             </p>
 
             <div
