@@ -1,6 +1,6 @@
 // Detailed services breakdown. Linked from the home page's "What I do"
-// card grid. Same four service categories, expanded with what each
-// engagement actually looks like.
+// card grid. Three AI categories first, then the four engineering
+// categories, expanded with what each engagement actually looks like.
 
 import { Link } from 'react-router-dom';
 import {
@@ -27,6 +27,47 @@ const SECTIONS = [
 ];
 
 const SERVICES = [
+  {
+    title: 'Private AI deployment',
+    summary:
+      'You want AI help on work you cannot send to someone else\'s cloud: client files, patient records, internal documents. I deploy language models that run on your own hardware, wired into the documents and tools your people already use.',
+    deliverables: [
+      'Local LLM setup built on my open-source apps (Aphelion, Syzygy): no cloud, no account, no telemetry',
+      'Model chosen and sized to the hardware you have, with a written note on what it can and cannot do well',
+      'Document-grounded answers from folders you grant, with output to PDF, Markdown, and code files',
+      'Staff onboarding and a short written guide, then retainer support as models improve',
+      'Already in use at a law office to keep client information out of the cloud'
+    ],
+    bestFor:
+      'Law, medical, and other offices that want AI help but cannot risk client data leaving the building.'
+  },
+  {
+    title: 'AI research & evaluation',
+    summary:
+      'Before a model goes near real work, find out what it actually does. I build the measurement first: eval sets, baselines, determinism checks, and a judge that is itself checked, then report the result plainly, including when the answer is no.',
+    deliverables: [
+      'An eval set and metric built from your real tasks, not a generic benchmark',
+      'Baselines to beat, so "the AI helps" is a measured claim',
+      'Reproducibility gates: the same input gives the same result before any number is trusted',
+      'A written report with the negative results left in',
+      'Example: Precognition, an open-source eval harness on SDXL (github.com/penpro/Precognition)'
+    ],
+    bestFor:
+      'Teams deciding whether to trust, buy, or build on a model and wanting evidence instead of a demo.'
+  },
+  {
+    title: 'Agents & automation',
+    summary:
+      'Agents that operate real software instead of chatting about it. I build the bridges that let a model drive an application, run its tests, and check its own work.',
+    deliverables: [
+      'MCP servers that expose your app or data to an agent with a narrow, auditable scope',
+      'Agent-run test harnesses that drive a live application and report pass/fail',
+      'Multi-agent code audits: one ran across a 500+ file codebase and surfaced 9 critical and 48 high-severity defects, all criticals fixed and verified',
+      'Workflow automation with a human checkpoint where the stakes call for one'
+    ],
+    bestFor:
+      'Teams with a repetitive technical workflow and a clear way to check whether it was done right.'
+  },
   {
     title: 'Custom software',
     summary:
@@ -87,9 +128,9 @@ const SERVICES = [
 
 export default function Services() {
   useDocumentMeta({
-    title: 'Services, custom software, AWS, Unreal, performance | Penumbra Tech',
+    title: 'Services: private AI deployment, AI research and evals, agents | Penumbra Tech',
     description:
-      'Four engagement categories: custom web apps (React + Express + MySQL), AWS infrastructure (EC2/Lambda/DynamoDB/S3), Unreal Engine systems, and performance + reliability work (k6 load testing, profiling, incident response). Fixed scope or hourly.',
+      'AI first: private LLM deployments on your own hardware, eval-first AI research, and agents that drive real software. Plus the systems around them: custom web apps, AWS infrastructure, Unreal Engine systems, and performance and reliability work. Fixed scope or hourly.',
     canonical: 'https://penumbra-tech.com/services'
   });
   return (
@@ -131,7 +172,8 @@ export default function Services() {
               margin: 0
             }}
           >
-            Four broad categories. Most projects span two of them.
+            AI research and deployment first, then the engineering every
+            deployment needs around it. Most projects span two of these.
             Pricing is by milestone or by hour depending on how
             well-defined the scope is. Happy to discuss either.
           </p>

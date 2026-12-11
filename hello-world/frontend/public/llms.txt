@@ -1,6 +1,6 @@
 # Penumbra Tech
 
-> Single-engineer consulting and software practice of Wesley Weaver Jr. Builds full-stack web applications, AWS infrastructure, Unreal Engine systems, and the performance / reliability tooling that keeps it all from quietly falling over. Based in Kitsap County, WA. Sole proprietorship.
+> Applied AI practice of Wesley Weaver Jr. Focus: private LLM deployments that keep data on the client's own hardware (built on the open-source Aphelion and Syzygy apps), eval-first AI research, and agents that drive real software, plus the full-stack web apps, AWS infrastructure, Unreal Engine systems, and reliability work around them. Based in Kitsap County, WA. Sole proprietorship.
 
 The site is a React SPA with server-side pre-rendering, every public route returns fully-rendered HTML, so the prose, code samples, and case studies are all visible without executing JavaScript. The plain-text concatenation of every page is at [/llms-full.txt](https://penumbra-tech.com/llms-full.txt).
 
@@ -8,7 +8,7 @@ The site is a React SPA with server-side pre-rendering, every public route retur
 
 - [Home](https://penumbra-tech.com/): Headline, services overview, featured case studies, testimonial, recent shipping (live GitHub commit grid).
 - [About](https://penumbra-tech.com/about): Founder background, Navy nuclear pipeline, Penumbra Group / PC / Productions lineage, how Wesley thinks about systems.
-- [Services](https://penumbra-tech.com/services): Four engagement categories, custom software, cloud & backend, game development, performance & reliability.
+- [Services](https://penumbra-tech.com/services): Seven engagement categories, AI first: private AI deployment, AI research & evaluation, agents & automation, then custom software, cloud & backend, game development, performance & reliability.
 - [Contact](https://penumbra-tech.com/contact): Cal.com booking, brief-builder prompt for non-technical buyers, contact form, Kitsap location, phone.
 
 ## Blog

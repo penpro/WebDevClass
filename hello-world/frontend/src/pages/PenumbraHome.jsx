@@ -8,8 +8,8 @@
 //   * Starfield behind everything in the hero section
 //   * Corner brackets framing the hero region
 //   * HUD-style bracketed monospace eyebrow labels
-//   * A real code panel below the hero (an actual snippet from the
-//     diagnostics SSE handler) as visible proof of "real code, not
+//   * A real code panel below the hero (a verbatim snippet from
+//     Aphelion's engine.rs) as visible proof of "real code, not
 //     stock photos"
 //   * Magenta highlight word in the headline (the "BeginPlay()" treatment)
 //
@@ -62,7 +62,7 @@ const POC_OFFERS = [
     price: '$5K',
     title: 'Diagnostic Week',
     body:
-      'A short, focused engagement to find your actual constraint and put a written plan against it. One week digging through your stack, your data, and the bottleneck you can name. End the week with a written plan plus a fixed-price build quote. The fee rolls into the build credit if we move forward; the plan is yours either way.',
+      'A short, focused engagement to find your actual constraint and put a written plan against it. One week digging through your stack, your data, and the workflow you want AI to take over, then measuring what a model can and cannot do on it. End the week with a written plan plus a fixed-price build quote. The fee rolls into the build credit if we move forward; the plan is yours either way.',
     bestFor:
       'You think you know what is wrong, but you want a senior eye on it before committing to a 4-6 week sprint.'
   },
@@ -71,7 +71,7 @@ const POC_OFFERS = [
     price: '$10K – $25K',
     title: 'Build Sprint',
     body:
-      '4-6 weeks of fixed-scope work with weekly demos. Half paid up front, half on acceptance. The second half is not owed if week-one deliverables miss the agreed criteria. Typical scopes: a customer portal, an internal dashboard, a backend rescue, an audit and remediation.',
+      '4-6 weeks of fixed-scope work with weekly demos. Half paid up front, half on acceptance. The second half is not owed if week-one deliverables miss the agreed criteria. Typical scopes: a private LLM deployment on your own hardware, an eval harness for a model you already use, an agent that drives an internal tool, a customer portal or backend rescue.',
     bestFor:
       'You have a defined project and you want it shipped reliably without having to manage it daily.'
   },
@@ -88,85 +88,92 @@ const POC_OFFERS = [
 
 const SERVICES = [
   {
-    icon: ServerIcon,
-    title: 'Custom software',
+    icon: ShieldIcon,
+    title: 'Private AI deployment',
     body:
-      'Full-stack web apps, internal tools, and APIs. Built clean, documented, and handed over so your team can keep going.'
+      'LLM systems that run on your own hardware, so client and patient data never leaves the building. Built on my own open-source apps, already in use at a law office.'
+  },
+  {
+    icon: ChartIcon,
+    title: 'AI research & evals',
+    body:
+      'Before anyone trusts a model with real work, I measure it: determinism checks, eval sets, baselines, and an honest report, including when the answer is that it does not help.'
+  },
+  {
+    icon: ChipIcon,
+    title: 'Agents & automation',
+    body:
+      'Agents that drive real software: MCP servers, agent-run test harnesses, and multi-agent code audits that found 9 critical defects across a 500+ file codebase.'
   },
   {
     icon: CloudIcon,
-    title: 'Cloud & backend',
+    title: 'Everything around the model',
     body:
-      'AWS deployments, MySQL and DynamoDB, CI/CD pipelines, and the operational glue that keeps a service running at 3am without paging anyone.'
-  },
-  {
-    icon: GamepadIcon,
-    title: 'Game development',
-    body:
-      'Unreal Engine builds, multiplayer systems, AI behaviour, web portals for live games. See the case study under Projects.'
-  },
-  {
-    icon: ShieldIcon,
-    title: 'Performance & reliability',
-    body:
-      'Load testing, security hardening, incident response. I find where your stack breaks before your users do.'
+      'The web apps, AWS backends, networks, and reliability work a deployment needs, from ten years of production installs with zero callbacks.'
   }
 ];
 
 const FEATURED = [
   {
-    to: '/saas-rescue',
-    badge: 'Playbook · SaaS infrastructure',
-    title: 'The 6-week SaaS-rescue playbook',
+    to: '/projects/aphelion',
+    badge: 'AI product · private deployment',
+    title: 'Aphelion: local AI desktop app',
     body:
-      "For the solo founder four months in who is losing a day a week to TLS, payments, deploys, and the boring infra. Eight chapters, real code from this backend, and a 'what hiring me looks like in this week' reframe on every one. Free if you have the time, the price if you don't."
+      'Runs language models entirely on your own machine: no cloud, no account, no telemetry. Picks a model sized to your GPU, answers from documents you grant it, and is in use at a law office to keep client information out of the cloud. Open source, MIT.'
   },
   {
-    to: '/projects/diagnostics',
-    badge: 'Performance engineering',
-    title: 'Diagnostics & load-testing dashboard',
+    to: '/syzygy',
+    badge: 'AI product · document workspace',
+    title: 'Syzygy: local-first AI for real documents',
     body:
-      'A live k6 test runner with SSE-streamed charts, runtime rate-limit and maintenance toggles, and a 128-bit bypass token model. Measured the actual ceiling of a t3.micro at ~1000 req/s.'
+      'Routes each question to an editable expert rule-set and retrieves only the passages that matter from your own files. Built on the Aphelion engine; an MCP server lets an agent drive the live app.'
   },
   {
-    to: '/projects/repair360-auto',
-    badge: 'Client work · constraint engineering',
-    title: 'Repair360 Auto inside a Wix panel',
+    href: 'https://github.com/penpro/Precognition',
+    badge: 'AI research · evaluation',
+    title: 'Precognition: can a model predict its own output?',
     body:
-      "Hand-built single-file front-end embedded in a Wix HTML/Iframe panel, plus the hidden work: brand reverse-engineering, JPEG-to-SVG logo recovery, mojibake fix, and the AutoRepair JSON-LD that made the embed visible to Google. Ryan at 360 Auto says calls went from 20-30/wk to 40-50/wk."
+      'An eval harness on SDXL testing whether cheap internal signals can rank prompts before paying for a full generation. Determinism gates first, a measured judge, and a research log that reports the negative results too.'
   }
 ];
 
-// Real snippet from diagnostics.js, the SSE bucket flusher that
-// powers the live latency charts. Functional code; not a mock.
-const HERO_CODE = `// 1-second SSE flush, keeps the chart smooth even at 1500 req/s.
-function flushK6Bucket(run, now) {
-  const a = run.k6Bucket;
-  if (a.count === 0) return;
-
-  const sorted = a.durations.slice().sort((x, y) => x - y);
-  const p50 = sorted[Math.floor(sorted.length * 0.5)];
-  const p95 = sorted[Math.floor(sorted.length * 0.95)];
-  const mean = sorted.reduce((s, v) => s + v, 0) / sorted.length;
-
-  broadcast(run, {
-    type: 'k6_bucket',
-    t: now,
-    reqCount: a.count,
-    failedCount: a.failedCount,
-    p50, p95, mean
-  });
-
-  a.durations.length = 0;
-  a.count = 0;
-  a.failedCount = 0;
-}`;
+// Real snippet from Aphelion's engine.rs (github.com/penpro/Aphelion,
+// frontend/src-tauri/src/engine.rs): starts the bundled llama.cpp server
+// on loopback with a context window sized to the GPU. Verbatim, not a mock.
+const HERO_CODE = `pub(crate) fn spawn_engine(app: &tauri::AppHandle, model: &Path) -> Option<Child> {
+    let exe = llama_server_path(app)?;
+    // Size the KV-cache context to detected VRAM — a 32K context is multiple GB on top of the
+    // model weights and can OOM smaller cards. Unknown VRAM falls back to the previous 32K.
+    let ctx: &str = match vram_total_mb() {
+        Some(mb) if mb < 7000 => "4096",
+        Some(mb) if mb < 11000 => "8192",
+        Some(mb) if mb < 20000 => "16384",
+        _ => "32768",
+    };
+    let mut cmd = Command::new(&exe);
+    cmd.args([
+        "-m",
+        &model.to_string_lossy(),
+        "--host",
+        "127.0.0.1",
+        "--port",
+        &LLAMA_PORT.to_string(),
+        "-ngl",
+        "999",
+        "-c",
+        ctx,
+        "--reasoning",
+        "off",
+    ]);
+    // Don't inherit the parent's stdio: a chatty llama-server would fill its pipe buffer and
+    // deadlock if nobody drains it. We read status over HTTP, not stdout.
+    cmd.stdout(Stdio::null()).stderr(Stdio::null());`;
 
 export default function PenumbraHome() {
   useDocumentMeta({
-    title: 'Penumbra Tech | Custom software, AWS, and reliability consulting',
+    title: 'Penumbra Tech | Applied AI research and private AI deployment',
     description:
-      "Single-engineer consulting practice run by Wesley Weaver Jr. Custom web apps, AWS infrastructure, Unreal Engine systems, and the performance / reliability tooling that keeps it from quietly falling over. $5K Diagnostic Week, $10K-25K Build Sprint, $250/hr retainer.",
+      "Applied AI practice of Wesley Weaver Jr. Private LLM deployments that keep your data on your own hardware, eval-first AI research, agents and automation, plus the web, cloud, and infrastructure around them. $5K Diagnostic Week, $10K-25K Build Sprint, $250/hr retainer.",
     canonical: 'https://penumbra-tech.com/'
   });
   return (
@@ -211,7 +218,7 @@ export default function PenumbraHome() {
         <Container style={{ position: 'relative', zIndex: 1, width: '100%' }}>
           <div style={{ maxWidth: '36rem' }}>
             <HudLabel tone="cyan" live>
-              Now booking: Q3 2026
+              Applied AI · research and deployment
             </HudLabel>
 
             <h1
@@ -225,7 +232,7 @@ export default function PenumbraHome() {
                 color: colors.text
               }}
             >
-              Reliable code.{' '}
+              Private AI.{' '}
               <span
                 style={{
                   color: colors.magenta,
@@ -233,7 +240,7 @@ export default function PenumbraHome() {
                   whiteSpace: 'nowrap'
                 }}
               >
-                Real impact.
+                Actually deployed.
               </span>
             </h1>
 
@@ -246,14 +253,15 @@ export default function PenumbraHome() {
                 color: colors.textSecondary
               }}
             >
-              Penumbra Tech is the single-engineer practice of Wesley
+              Penumbra Tech is the applied AI practice of Wesley
               Weaver Jr.{' '}
               <strong style={{ color: colors.text }}>
-                I build across the seams
-              </strong>: software, infrastructure, data, operations,
-              and the human process around them. Web apps, AWS, Unreal
-              Engine systems, and the reliability work that keeps
-              everything from quietly falling over.
+                I research how models behave, then deploy them where the
+                data can&apos;t leave the building
+              </strong>: local LLM systems built on my own open-source
+              apps, eval harnesses that measure before anyone trusts a
+              result, and the software, cloud, and network infrastructure
+              around them.
             </p>
 
             <div
@@ -267,8 +275,8 @@ export default function PenumbraHome() {
               <Button as={Link} to="/contact" size="lg">
                 Start a project →
               </Button>
-              <Button as={Link} to="/projects" variant="secondary" size="lg">
-                See the work
+              <Button as={Link} to="/projects/aphelion" variant="secondary" size="lg">
+                See the AI work
               </Button>
             </div>
           </div>
@@ -329,17 +337,17 @@ export default function PenumbraHome() {
                   maxWidth: '40ch'
                 }}
               >
-                This is a real function from the diagnostics
-                dashboard: the SSE flush that lets the latency chart
-                stream cleanly even when k6 is firing 1,500 req/s.
-                Tight, documented, no framework gymnastics.
-                That&apos;s the style across every project on this
-                site.
+                This is a real function from Aphelion, my local AI
+                app: it starts the model server on loopback only, so
+                nothing is reachable off the machine, and sizes the
+                context window to the GPU so a smaller card doesn&apos;t
+                run out of memory. Private deployment comes down to
+                details like these.
               </p>
               <div style={{ marginTop: space.lg, display: 'flex', gap: space.md, flexWrap: 'wrap' }}>
                 <Button
                   as={Link}
-                  to="/projects/diagnostics"
+                  to="/projects/aphelion"
                   variant="secondary"
                   size="sm"
                 >
@@ -347,7 +355,7 @@ export default function PenumbraHome() {
                 </Button>
                 <Button
                   as="a"
-                  href="https://github.com/penpro/WebDevClass"
+                  href="https://github.com/penpro/Aphelion"
                   target="_blank"
                   rel="noopener noreferrer"
                   variant="ghost"
@@ -359,10 +367,10 @@ export default function PenumbraHome() {
             </div>
             <div style={{ minWidth: 0 }}>
               <CodePanel
-                filename="diagnostics.js"
-                language="js"
+                filename="engine.rs"
+                language="rust"
                 code={HERO_CODE}
-                status="LIVE"
+                status="SHIPPED"
                 maxHeight="420px"
               />
             </div>
@@ -586,8 +594,8 @@ export default function PenumbraHome() {
         <Container>
           <SectionHeading
             eyebrow="What I do"
-            title="Engineering across the stack"
-            body="Most projects need a generalist who can pick up the entire problem instead of handing it off across three teams."
+            title="AI research and deployment, end to end"
+            body="Most AI projects stall between the demo and production. I take the whole path: measure what the model can do, deploy it where your data lives, and build everything it has to plug into."
           />
 
           <div
@@ -648,7 +656,7 @@ export default function PenumbraHome() {
           <SectionHeading
             eyebrow="Featured work"
             title="Evidence, not promises"
-            body="Each project below is live and exercisable. Click through to see the real working software."
+            body="Shipped products and published research, with the source open. Click through to the real working software and the numbers."
             tone="corona"
           />
 
@@ -662,9 +670,9 @@ export default function PenumbraHome() {
             }}
           >
             {FEATURED.map((item) => (
-              <Card key={item.to} interactive>
-                <Link
-                  to={item.to}
+              <Card key={item.to || item.href} interactive>
+                <FeaturedLink
+                  item={item}
                   style={{
                     color: 'inherit',
                     textDecoration: 'none',
@@ -712,9 +720,9 @@ export default function PenumbraHome() {
                       fontWeight: fontWeights.semibold
                     }}
                   >
-                    Open the case study →
+                    {item.href ? 'Open on GitHub ↗' : 'Open the case study →'}
                   </span>
-                </Link>
+                </FeaturedLink>
               </Card>
             ))}
           </div>
@@ -981,6 +989,23 @@ export default function PenumbraHome() {
 // -------------------------------------------------------------------- //
 // Small bits.
 
+// Featured cards link to an internal route (`to`) or an external URL
+// (`href`, opened in a new tab).
+function FeaturedLink({ item, style, children }) {
+  if (item.href) {
+    return (
+      <a href={item.href} target="_blank" rel="noopener noreferrer" style={style}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link to={item.to} style={style}>
+      {children}
+    </Link>
+  );
+}
+
 function SectionHeading({ eyebrow, title, body, tone = 'cyan' }) {
   return (
     <div style={{ maxWidth: '60ch' }}>
@@ -1035,20 +1060,6 @@ function IconWrap({ children }) {
   );
 }
 
-function ServerIcon() {
-  return (
-    <IconWrap>
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-        <rect x="3" y="4" width="18" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.7" />
-        <rect x="3" y="14" width="18" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.7" />
-        <circle cx="6.5" cy="7" r="0.9" fill="currentColor" />
-        <circle cx="6.5" cy="17" r="0.9" fill="currentColor" />
-        <line x1="10" y1="7" x2="17" y2="7" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-        <line x1="10" y1="17" x2="17" y2="17" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-      </svg>
-    </IconWrap>
-  );
-}
 
 function CloudIcon() {
   return (
@@ -1065,27 +1076,36 @@ function CloudIcon() {
   );
 }
 
-// New, simpler joystick icon, the previous gamepad path rendered
-// uneven. This one is a single d-pad + button cluster, reads cleanly.
-function GamepadIcon() {
+
+// Bar chart with a rising line: measurement / evals.
+function ChartIcon() {
   return (
     <IconWrap>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-        <rect
-          x="2.5"
-          y="7"
-          width="19"
-          height="10"
-          rx="5"
-          stroke="currentColor"
-          strokeWidth="1.7"
-        />
-        {/* D-pad on the left */}
-        <line x1="6" y1="12" x2="9" y2="12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        <line x1="7.5" y1="10.5" x2="7.5" y2="13.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        {/* Buttons on the right */}
-        <circle cx="15.5" cy="11" r="1.1" fill="currentColor" />
-        <circle cx="17.5" cy="12.8" r="1.1" fill="currentColor" />
+        <line x1="4" y1="20" x2="20" y2="20" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        <rect x="5.5" y="13" width="3" height="5" rx="0.6" stroke="currentColor" strokeWidth="1.5" />
+        <rect x="10.5" y="9" width="3" height="9" rx="0.6" stroke="currentColor" strokeWidth="1.5" />
+        <rect x="15.5" y="5" width="3" height="13" rx="0.6" stroke="currentColor" strokeWidth="1.5" />
+      </svg>
+    </IconWrap>
+  );
+}
+
+// Processor with pins: agents / automation.
+function ChipIcon() {
+  return (
+    <IconWrap>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+        <rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" strokeWidth="1.7" />
+        <rect x="9.5" y="9.5" width="5" height="5" rx="0.8" stroke="currentColor" strokeWidth="1.4" />
+        {[9, 12, 15].map((p) => (
+          <g key={p} stroke="currentColor" strokeWidth="1.4" strokeLinecap="round">
+            <line x1={p} y1="3" x2={p} y2="6" />
+            <line x1={p} y1="18" x2={p} y2="21" />
+            <line x1="3" y1={p} x2="6" y2={p} />
+            <line x1="18" y1={p} x2="21" y2={p} />
+          </g>
+        ))}
       </svg>
     </IconWrap>
   );

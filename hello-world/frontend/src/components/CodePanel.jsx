@@ -10,7 +10,7 @@
 //
 // Props:
 //   filename   — shown in the chrome tab (e.g. "diagnostics.js")
-//   language   — 'js' | 'ts' | 'cpp' — picks the keyword set
+//   language   — 'js' | 'ts' | 'rust' | 'cpp' — picks the keyword set
 //   code       — the source string. Multi-line; preserves indentation.
 //   status     — tiny right-side status pill ('RUNNING', 'PAUSED', etc.)
 //   maxHeight  — caps the panel height; content overflows scroll
@@ -33,6 +33,12 @@ const KEYWORDS = {
     'extends', 'this', 'export', 'import', 'from', 'default', 'true',
     'false', 'null', 'undefined', 'typeof', 'in', 'of', 'interface',
     'type', 'enum', 'public', 'private', 'protected', 'readonly'
+  ]),
+  rust: new Set([
+    'fn', 'let', 'mut', 'match', 'if', 'else', 'for', 'while', 'loop',
+    'return', 'pub', 'crate', 'use', 'mod', 'struct', 'enum', 'impl',
+    'trait', 'const', 'static', 'Some', 'None', 'Ok', 'Err', 'self',
+    'Self', 'true', 'false', 'as', 'ref', 'move', 'async', 'await'
   ]),
   cpp: new Set([
     'void', 'int', 'float', 'double', 'bool', 'char', 'auto', 'const',
