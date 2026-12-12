@@ -128,3 +128,24 @@ Cull old snapshots with the AWS console or a separate cleanup script.
 | Bad migration corrupted data | Restore from last night's dump (see §1) into a scratch DB, copy the affected table back. |
 | Whole instance lost | Spin up new EC2 from latest weekly EBS snapshot (§4), restore last night's SQL dump on top to catch the day's writes. |
 | UptimeRobot says down but site is up for you | Check from a different network (Cloudflare DNS issue, ISP issue). If actually down, see above. |
+| A Launch link opens a blank app (no questions) | `./hello-world/ops/check-launch-links.sh` names the asset that 404s. On a GitHub Pages app with `_`-prefixed files, the repo is missing its `.nojekyll` (see §6). |
+
+## 6. Launch-link check (runs at the end of every deploy)
+
+`deploy_all.sh` finishes by running `check-launch-links.sh`. It takes every
+`launch:` URL in `Projects.jsx` plus `/toc/`, fetches the page, then fetches
+every local `<script src>` and `<link href>` on it. It fails on any non-200,
+and on a `.js` or `.css` served as `text/html` (a 404 page or the SPA
+fallback). A 200 on the page alone proves nothing: in Dec 2026 both GitHub
+Pages quiz apps returned 200 and showed no questions, because Jekyll had
+dropped their `js/*/_registry.js` files.
+
+```bash
+# Run it by hand (any machine with bash + curl)
+./hello-world/ops/check-launch-links.sh
+./hello-world/ops/check-launch-links.sh "$HOME/WebDevClass" https://penumbra-tech.com
+```
+
+Add a static app that has no `launch:` field to `EXTRA_APPS` at the top of
+the script. The GitHub Pages apps carry their own pre-push version of this
+check: `node tools/check-site.js` in each repo.

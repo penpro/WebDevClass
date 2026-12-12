@@ -39,5 +39,15 @@ echo ""
 echo "==> Deploying frontend"
 "$REPO_ROOT/deploy_frontend.sh" "$REPO_ROOT"
 
+# A Launch link whose page loads but whose scripts 404 looks fine to curl
+# and blank to a visitor; this fetches every app's assets to catch that.
+echo ""
+echo "==> Checking every Launch link loads its files"
+if ! bash "$REPO_ROOT/hello-world/ops/check-launch-links.sh" "$REPO_ROOT"; then
+  echo "" >&2
+  echo "Deploy finished, but the launch check failed (see FAIL lines above)." >&2
+  exit 1
+fi
+
 echo ""
 echo "==> All done."
