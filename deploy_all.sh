@@ -24,6 +24,15 @@ fi
 
 cd "$REPO_ROOT"
 
+# deploy_frontend.sh rsyncs the upstream ToC repo over public/toc/, which
+# leaves this checkout dirty whenever upstream is ahead of the copy in
+# git. Put that folder back to the committed state first so the pull
+# can never trip on it; the rsync in deploy_frontend.sh re-applies upstream.
+echo "==> Resetting the rsynced /toc/ copy"
+git checkout -- hello-world/frontend/public/toc
+git clean -fdq -- hello-world/frontend/public/toc
+
+echo ""
 echo "==> git pull"
 git pull --ff-only
 
@@ -39,13 +48,22 @@ echo ""
 echo "==> Deploying frontend"
 "$REPO_ROOT/deploy_frontend.sh" "$REPO_ROOT"
 
-# A Launch link whose page loads but whose scripts 404 looks fine to curl
-# and blank to a visitor; this fetches every app's assets to catch that.
+# Two failures a 200 status cannot show: a Launch link whose page loads but
+# whose scripts 404 (blank app), and a page that scrolls sideways on a
+# phone. Both checks run even if the first fails.
+checks_failed=0
+
 echo ""
 echo "==> Checking every Launch link loads its files"
-if ! bash "$REPO_ROOT/hello-world/ops/check-launch-links.sh" "$REPO_ROOT"; then
+bash "$REPO_ROOT/hello-world/ops/check-launch-links.sh" "$REPO_ROOT" || checks_failed=1
+
+echo ""
+echo "==> Checking no page scrolls sideways on a phone"
+(cd "$REPO_ROOT/hello-world/frontend" && node check-mobile-layout.mjs) || checks_failed=1
+
+if [ "$checks_failed" -ne 0 ]; then
   echo "" >&2
-  echo "Deploy finished, but the launch check failed (see FAIL lines above)." >&2
+  echo "Deploy finished, but a post-deploy check failed (see FAIL lines above)." >&2
   exit 1
 fi
 

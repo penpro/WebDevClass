@@ -118,7 +118,8 @@ function C({ children }) {
         color: colors.accent,
         background: colors.codeBg,
         padding: '0.12em 0.4em',
-        borderRadius: 4
+        borderRadius: 4,
+        overflowWrap: 'anywhere'
       }}
     >
       {children}
@@ -1438,7 +1439,7 @@ Test restore quarterly with the script in ops/restore-drill.sh.
       <style>{`
         @media (max-width: 900px) {
           .saas-shell {
-            grid-template-columns: 1fr !important;
+            grid-template-columns: minmax(0, 1fr) !important;
           }
           .saas-toc {
             position: static !important;

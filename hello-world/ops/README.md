@@ -149,3 +149,14 @@ dropped their `js/*/_registry.js` files.
 Add a static app that has no `launch:` field to `EXTRA_APPS` at the top of
 the script. The GitHub Pages apps carry their own pre-push version of this
 check: `node tools/check-site.js` in each repo.
+
+Right after it, `deploy_all.sh` runs `hello-world/frontend/check-mobile-layout.mjs`
+(headless Chromium, the same puppeteer the prerender step uses). It loads
+every prerendered route, the blog posts, `/toc/`, `/cs330/`, `/visualizer/`
+and every `launch:` URL at 360px and 390px wide, and fails when a page is
+wider than the screen, naming the element that sticks out. In Dec 2026
+`/guide` and `/saas-rescue` were 2734px wide on a phone.
+
+```bash
+cd hello-world/frontend && node check-mobile-layout.mjs
+```

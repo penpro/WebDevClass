@@ -135,7 +135,8 @@ function C({ children }) {
         color: colors.accent,
         background: colors.codeBg,
         padding: '0.12em 0.4em',
-        borderRadius: 4
+        borderRadius: 4,
+        overflowWrap: 'anywhere'
       }}
     >
       {children}
@@ -1906,7 +1907,7 @@ pm2 set pm2-logrotate:rotateInterval '0 0 * * *'`}
       <style>{`
         @media (max-width: 900px) {
           .guide-shell {
-            grid-template-columns: 1fr !important;
+            grid-template-columns: minmax(0, 1fr) !important;
           }
           .guide-toc {
             position: static !important;

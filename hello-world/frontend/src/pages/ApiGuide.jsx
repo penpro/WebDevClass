@@ -37,6 +37,8 @@ const thStyle = {
   letterSpacing: '0.08em',
   fontWeight: fontWeights.semibold
 }
+// Tables scroll sideways inside this box on a phone instead of widening the page.
+const tableWrapStyle = { overflowX: 'auto' }
 const tdStyle = {
   borderBottom: `1px solid ${theme.borderSubtle}`,
   padding: '0.5rem 0.75rem',
@@ -87,7 +89,7 @@ function Method({ verb }) {
 
 function EndpointTable({ rows }) {
   return (
-    <table style={tableStyle}>
+    <div style={tableWrapStyle}><table style={tableStyle}>
       <thead>
         <tr>
           <th style={{ ...thStyle, width: 70 }}>Method</th>
@@ -112,7 +114,7 @@ function EndpointTable({ rows }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></div>
   )
 }
 
@@ -222,7 +224,7 @@ export default function ApiGuide() {
         The API uses HTTP method semantics to convey intent. Each method has specific
         properties around safety, idempotency, and cacheability:
       </p>
-      <table style={tableStyle}>
+      <div style={tableWrapStyle}><table style={tableStyle}>
         <thead>
           <tr>
             <th style={thStyle}>Method</th>
@@ -257,7 +259,7 @@ export default function ApiGuide() {
             <td style={tdStyle}>Yes (gone is gone)</td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
       <p style={{ fontSize: '0.9rem', color: theme.textMuted }}>
         <em>Idempotent</em> means calling N times produces the same end-state as
         calling once, important so a network blip retry can't compound damage.
@@ -266,7 +268,7 @@ export default function ApiGuide() {
 
       {/* -------- Status codes -------- */}
       <h2 id="status">Status codes</h2>
-      <table style={tableStyle}>
+      <div style={tableWrapStyle}><table style={tableStyle}>
         <thead>
           <tr>
             <th style={{ ...thStyle, width: 70 }}>Code</th>
@@ -286,7 +288,7 @@ export default function ApiGuide() {
           <tr><td style={tdStyle}>429</td><td style={tdStyle}>Too Many Requests</td><td style={tdStyle}>Rate limit hit; <code style={codeStyle}>RateLimit-*</code> headers tell you when you can retry</td></tr>
           <tr><td style={tdStyle}>500</td><td style={tdStyle}>Internal Server Error</td><td style={tdStyle}>Unexpected server-side bug; details are logged but never returned to the client</td></tr>
         </tbody>
-      </table>
+      </table></div>
 
       {/* -------- Authentication -------- */}
       <h2 id="auth">Authentication and sessions</h2>
@@ -326,7 +328,7 @@ export default function ApiGuide() {
         on every gated request, never cached in the session, so a demotion takes
         effect immediately.
       </p>
-      <table style={tableStyle}>
+      <div style={tableWrapStyle}><table style={tableStyle}>
         <thead>
           <tr>
             <th style={thStyle}>Role</th>
@@ -355,7 +357,7 @@ export default function ApiGuide() {
               everyone out).</td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
 
       {/* -------- Rate limits -------- */}
       <h2 id="rate-limits">Rate limits</h2>

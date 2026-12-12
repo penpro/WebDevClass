@@ -363,7 +363,14 @@ pre.codeblock:hover .copy-btn, .copy-btn:focus { opacity: 1; }
   .setting input[type="range"] { flex: 1; width: 100%; }
   .dash-head { flex-direction: column; }
   .card { padding: 1.1rem 1rem; }
-  .topbar { flex-wrap: wrap; gap: .6rem; }
+  /* Header: brand + progress share a row and the nav gets its own full-width
+     row, so the page never scrolls sideways on a phone. */
+  .topbar { flex-wrap: wrap; gap: .45rem .8rem; padding: .55rem .8rem; }
+  .brand { flex: 1 1 0; min-width: 0; }
+  .nav { flex: 1 1 100%; flex-wrap: wrap; justify-content: space-between; gap: .1rem; }
+  .nav-btn { padding: .45rem .5rem; font-size: .85rem; }
+  .field { max-width: 100%; min-width: 0; }
+  .field select { min-width: 0; max-width: 100%; }
   .overall { margin-left: 0; }
   #reference-body { columns: 1; }
   .exam-head, .exam-tally { position: static; }
