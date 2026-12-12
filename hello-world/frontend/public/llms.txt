@@ -33,6 +33,7 @@ The site is a React SPA with server-side pre-rendering, every public route retur
 - [Metaverse Origins](https://penumbra-tech.com/projects/metaverse-origins): Unreal Engine 5 multiplayer game systems, Steam OnlineSubsystem integration, agent-driven content pipeline.
 - [Music Visualizer](https://penumbra-tech.com/projects/music-visualizer): Single-file in-browser music visualizer (no install, no cookies, no wifi). Web Audio + Canvas 2D, with from-scratch BPM and musical-key detection. Open source / MIT.
 - [Aphelion](https://penumbra-tech.com/projects/aphelion): Penumbra product, free, open-source Windows desktop app that runs LLMs entirely on the user's machine. Tauri v2 + bundled llama.cpp engine + GGUF models auto-fit to GPU/VRAM. No cloud, no account, no telemetry. MIT.
+- [Jarvis](https://penumbra-tech.com/projects/jarvis): Local AI in a lived-in house. A voice assistant (Whisper, Qwen2.5 3B on llama.cpp, Piper) with an echo canceller, light targeting and follow-ups, running on the owner's own hardware; ESP32-S3 room boards with HMAC-signed orders; a hub for Govee, Tuya, Nanoleaf and Sonos over local protocols; and a simulated, turnable WebGL twin of the next house.
 - [Projects overview](https://penumbra-tech.com/projects): Index of all case studies.
 
 ## Operational

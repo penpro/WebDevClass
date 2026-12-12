@@ -54,6 +54,7 @@ const ROUTES = [
   '/projects/metaverse-origins',
   '/projects/music-visualizer',
   '/projects/aphelion',
+  '/projects/jarvis',
   '/syzygy',
   '/syzygy/privacy',
   '/syzygy/terms',

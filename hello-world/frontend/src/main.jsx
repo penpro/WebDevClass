@@ -56,6 +56,7 @@ const TrigonometryToolsCase = lazy(() => import('./pages/projects/TrigonometryTo
 const MetaverseOriginsCase = lazy(() => import('./pages/projects/MetaverseOriginsCase.jsx'))
 const MusicVisualizerCase = lazy(() => import('./pages/projects/MusicVisualizerCase.jsx'))
 const AphelionCase = lazy(() => import('./pages/projects/AphelionCase.jsx'))
+const JarvisCase = lazy(() => import('./pages/projects/JarvisCase.jsx'))
 
 // Syzygy product portal — its own paper-branded surface (see
 // pages/syzygy/). All three routes share one chunk via SyzygyChrome.
@@ -116,6 +117,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
               path="projects/aphelion"
               element={<AphelionCase />}
             />
+            <Route path="projects/jarvis" element={<JarvisCase />} />
             {/* Syzygy product portal (registered as the app's home /
                 privacy / terms URLs on the Google Auth Platform) */}
             <Route path="syzygy" element={<SyzygyHome />} />

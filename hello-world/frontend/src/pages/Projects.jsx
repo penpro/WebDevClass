@@ -33,13 +33,14 @@ import useDocumentMeta from '../hooks/useDocumentMeta.js';
 const SECTIONS = [
   { id: 'hero',           num: '00', label: 'Intro' },
   { id: 'cat-products',   num: '01', label: 'Products' },
-  { id: 'cat-client',     num: '02', label: 'Client work' },
-  { id: 'cat-infra',      num: '03', label: 'Infrastructure' },
-  { id: 'cat-apps',       num: '04', label: 'Web apps' },
-  { id: 'cat-study',      num: '05', label: 'Study tools' },
-  { id: 'cat-csgames',    num: '06', label: 'CS & tools' },
-  { id: 'cat-reference',  num: '07', label: 'Source & docs' },
-  { id: 'book',           num: '08', label: 'Book a Call' }
+  { id: 'cat-home',       num: '02', label: 'AI in real spaces' },
+  { id: 'cat-client',     num: '03', label: 'Client work' },
+  { id: 'cat-infra',      num: '04', label: 'Infrastructure' },
+  { id: 'cat-apps',       num: '05', label: 'Web apps' },
+  { id: 'cat-study',      num: '06', label: 'Study tools' },
+  { id: 'cat-csgames',    num: '07', label: 'CS & tools' },
+  { id: 'cat-reference',  num: '08', label: 'Source & docs' },
+  { id: 'book',           num: '09', label: 'Book a Call' }
 ];
 
 const CATEGORIES = [
@@ -48,6 +49,12 @@ const CATEGORIES = [
     label: 'Products',
     intro:
       'Shipped, downloadable software, Steam releases and installable Windows apps under the Penumbra family of studios.'
+  },
+  {
+    id: 'cat-home',
+    label: 'AI in real spaces',
+    intro:
+      'Local AI built into a house people live in: speech, language and a voice that have to work around real rooms, real noise and real privacy, with nothing in the cloud.'
   },
   {
     id: 'cat-client',
@@ -205,6 +212,20 @@ const PROJECTS = [
       "I wanted a music visualizer that survived bad wifi at a party, no install, no cookies, no signup, no cloud dependency, just one HTML file you double-click. Drag a song onto it and nine reactive visualizers light up (three Penumbra-branded, six conventional spectrum treatments). From-scratch BPM detection via onset-envelope autocorrelation, musical-key detection via Krumhansl-Schmuckler chroma, both cached in localStorage so each song is analyzed once. Tab-audio capture lets it visualize YouTube Music or Spotify; built-in canvas+audio recorder exports a .webm. Zero dependencies, no build step, ~52KB of one index.html.",
     stack: ['Single-file HTML', 'Web Audio API', 'Canvas 2D', 'FFT / BPM / Key detection', 'localStorage cache', 'MediaRecorder'],
     auth: 'Open source · MIT · Download index.html, double-click'
+  },
+  {
+    category: 'cat-home',
+    tool: true,
+    pill: 'Personal project',
+    launch: '/projects/jarvis#corvid',
+    caseStudy: '/projects/jarvis',
+    badge: 'Local AI · Voice · Embedded · 3D twin',
+    title: 'Jarvis: AI in a lived-in house',
+    tagline:
+      'A voice assistant, room boards and a 3D twin of the next house, all running on hardware I own.',
+    summary:
+      "AI that has to work in real rooms, not a chat window. It answers \"Hey Faery House\" with Whisper, a local Qwen2.5 3B model and a Piper voice, all on my own CPU: it hears through music and its own replies with an echo canceller I measured, works out which of two lights you meant by the colour it shows, and takes \"no, the other one\" without being woken again. It listens through ESP32-S3 room boards I wrote the firmware for, which take only HMAC-signed orders. Launch opens the Corvid House twin, simulated in your browser.",
+    stack: ['Whisper', 'Qwen2.5 3B on llama.cpp', 'Piper TTS', 'Python', 'ESP-IDF / C', 'ESP32-S3', 'WebGL']
   },
   {
     category: 'cat-client',
