@@ -24,6 +24,17 @@ fi
 
 cd "$REPO_ROOT"
 
+# One deploy at a time. Two overlapping runs rebuild the same dist/ and
+# empty the same web root: in Dec 2026 two sessions deployed at once and
+# the site went out without its prerendered pages. A second run exits
+# here instead of waiting. deploy_frontend.sh honours the same lock.
+exec 9>/tmp/penumbra-deploy.lock
+if ! flock -n 9; then
+  echo "Another deploy is running (lock /tmp/penumbra-deploy.lock). Wait for it to finish." >&2
+  exit 1
+fi
+export PENUMBRA_DEPLOY_LOCKED=1
+
 # deploy_frontend.sh rsyncs the upstream ToC repo over public/toc/, which
 # leaves this checkout dirty whenever upstream is ahead of the copy in
 # git. Put that folder back to the committed state first so the pull
@@ -42,7 +53,9 @@ echo "==> Applying database migrations"
 
 echo ""
 echo "==> Deploying backend"
-"$REPO_ROOT/deploy_backend.sh" "$REPO_ROOT"
+# 9>&-: if pm2 has to start its daemon, the daemon must not inherit the
+# deploy lock (it would hold it forever). This script still holds it.
+"$REPO_ROOT/deploy_backend.sh" "$REPO_ROOT" 9>&-
 
 echo ""
 echo "==> Deploying frontend"

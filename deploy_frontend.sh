@@ -29,6 +29,16 @@ fi
 
 cd "$FRONTEND_DIR"
 
+# One deploy at a time (deploy_all.sh takes the same lock and exports
+# PENUMBRA_DEPLOY_LOCKED, so this only fires when run on its own).
+if [ -z "${PENUMBRA_DEPLOY_LOCKED:-}" ]; then
+  exec 9>/tmp/penumbra-deploy.lock
+  if ! flock -n 9; then
+    echo "Another deploy is running (lock /tmp/penumbra-deploy.lock). Wait for it to finish." >&2
+    exit 1
+  fi
+fi
+
 echo "==> Frontend directory: $FRONTEND_DIR"
 
 # Sync the live ToC tool from its upstream repo so the case-study page
@@ -68,6 +78,28 @@ npm run build
 
 if [ ! -d "$FRONTEND_DIR/dist" ]; then
   echo "Build failed: dist directory was not created" >&2
+  exit 1
+fi
+
+# Every route prerender.js renders must have its HTML in dist/ before the
+# live web root is replaced. If any is missing (a crashed prerender, or a
+# second build rewriting dist/ mid-run), stop here and leave the current
+# site up instead of shipping the bare SPA shell.
+echo "==> Checking every prerendered page is in dist/"
+missing=0
+for route in $(awk '/^const ROUTES = \[/{on=1; next} on && /^\];/{exit} on' "$FRONTEND_DIR/prerender.js" | grep -oE "'/[^']*'" | tr -d "'"); do
+  [ "$route" = "/" ] && continue
+  if [ ! -s "$FRONTEND_DIR/dist$route/index.html" ]; then
+    echo "  MISSING: dist$route/index.html" >&2
+    missing=1
+  fi
+done
+if [ ! -s "$FRONTEND_DIR/dist/spa-shell.html" ]; then
+  echo "  MISSING: dist/spa-shell.html (prerender did not finish)" >&2
+  missing=1
+fi
+if [ "$missing" -ne 0 ]; then
+  echo "Prerender output incomplete; the live site was NOT touched." >&2
   exit 1
 fi
 

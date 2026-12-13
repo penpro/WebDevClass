@@ -129,6 +129,8 @@ Cull old snapshots with the AWS console or a separate cleanup script.
 | Whole instance lost | Spin up new EC2 from latest weekly EBS snapshot (§4), restore last night's SQL dump on top to catch the day's writes. |
 | UptimeRobot says down but site is up for you | Check from a different network (Cloudflare DNS issue, ISP issue). If actually down, see above. |
 | A Launch link opens a blank app (no questions) | `./hello-world/ops/check-launch-links.sh` names the asset that 404s. On a GitHub Pages app with `_`-prefixed files, the repo is missing its `.nojekyll` (see §6). |
+| Deploy exits at once with "Another deploy is running" | Expected: `deploy_all.sh` and `deploy_frontend.sh` share `flock /tmp/penumbra-deploy.lock`, so only one runs. Wait for the other to finish (`pgrep -af deploy_all`), then rerun. Two overlapping deploys rebuild the same `dist/` and ship pages without their prerendered HTML. |
+| Deploy stops with "Prerender output incomplete; the live site was NOT touched" | A route in `prerender.js` has no `dist/<route>/index.html`. Read the prerender lines above it for the failing route, fix, redeploy. The old site stays up meanwhile. |
 
 ## 6. Launch-link check (runs at the end of every deploy)
 
