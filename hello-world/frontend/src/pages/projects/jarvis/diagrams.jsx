@@ -218,7 +218,7 @@ export function VoicePipelineDiagram() {
         <Box x={X(1)} y={top} w={W} h={H} title="Echo canceller" tone="magenta" lines={['takes Alba back out', 'of what it hears']} />
         <Box x={X(2)} y={top} w={W} h={H} title="Speech detector" lines={['energy based; ends', '0.8 s after words']} />
         <Box x={X(3)} y={top} w={W} h={H} title="Whisper" lines={['base.en on the CPU,', 'about 0.3 s']} />
-        <Box x={X(4)} y={top} w={W} h={H} title="Wake phrase" tone="magenta" lines={['“Hey Faery House”,', 'or a trigger (HAL)']} />
+        <Box x={X(4)} y={top} w={W} h={H} title="Wake phrase" tone="magenta" lines={['“Hey Corvid House”,', 'or a trigger (HAL)']} />
 
         <Box x={X(4)} y={bot} w={W} h={H} title="Understand" lines={['Qwen2.5-3B, ~1.2 s;', 'patterns as backup']} />
         <Box x={X(3)} y={bot} w={W} h={H} title="Hub" hi lines={['keeps, then changes', 'the right lights']} />
@@ -253,7 +253,7 @@ export function VoicePipelineDiagram() {
           { link: 'sound', title: 'Echo canceller', tone: 'magenta', lines: ['Takes Alba back out of what the mic hears'] },
           { link: 'cleaned sound', title: 'Speech detector', lines: ['Energy based; ends 0.8 s after the words'] },
           { link: 'one utterance', title: 'Whisper base.en', lines: ['On the CPU, about 0.3 s'] },
-          { link: 'text', title: 'Wake phrase or trigger', tone: 'magenta', lines: ['“Hey Faery House”, or HAL’s line'] },
+          { link: 'text', title: 'Wake phrase or trigger', tone: 'magenta', lines: ['“Hey Corvid House”, or HAL’s line'] },
           { link: 'the command', title: 'Understand', lines: ['Qwen2.5-3B (~1.2 s), patterns as backup'] },
           { link: 'which lights, what to do', title: 'Hub', lines: ['Keeps each light’s state, then changes it'] },
           { link: 'the reply text', title: 'Alba (Piper)', tone: 'magenta', lines: ['About 1.3 s to make 7 s of speech; also sent to the echo canceller'] },

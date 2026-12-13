@@ -92,7 +92,7 @@ const STATUS = [
   { what: 'Resting screen that dims and wakes on touch', state: 'partial', how: 'Checked with mouse clicks on the live page; a finger on a real Android tablet not yet' },
   { what: 'Home LLM that answers questions about the house from its documentation', state: 'planned', how: 'The end goal on record: an 8B model on a GPU with about 12 GB, and a house manual to read. Phase 5; not started' },
   { what: 'A voice in every room at the Corvid House', state: 'planned', how: 'Always on only once the wake word runs on the device, so nothing leaves the room before it' },
-  { what: '“Hey Faery House” detected on the board itself', state: 'planned', how: 'Needs a trained wake-word model, and training needs a free GPU' },
+  { what: '“Hey Corvid House” detected on the board itself', state: 'planned', how: 'Needs a trained wake-word model, and training needs a free GPU' },
   { what: 'Android app: finding the hub, pairing, kiosk mode', state: 'planned', how: 'Designed in the house plan; not started' },
   { what: 'HTTPS, signed-in devices and push updates to screens', state: 'planned', how: 'Phase 1 of the plan' },
   { what: 'Firmware updates over Wi-Fi, signed', state: 'planned', how: 'The two 4 MB slots are already in the flash layout' },
@@ -149,7 +149,7 @@ export default function JarvisCase() {
             work out which of two hall lights you meant, take &ldquo;no, the
             other one&rdquo; without being woken again, and keep every word
             inside the house. Jarvis is that system. You wake it by saying{' '}
-            <strong style={{ color: colors.text }}>&ldquo;Hey Faery House&rdquo;</strong>;
+            <strong style={{ color: colors.text }}>&ldquo;Hey Corvid House&rdquo;</strong>;
             it hears you through room boards I wrote the firmware for,
             understands you with models running on my own CPU, and answers in
             a Scottish voice called Alba. Apart from streaming music, none of
@@ -175,11 +175,10 @@ export default function JarvisCase() {
             </Button>
           </div>
           <p style={smallNoteStyle}>
-            Two houses come up on this page. The Faery House is where Jarvis
-            runs today. The Corvid House is my other house, where AI goes
-            into every room next. It is being designed first as a simulated
-            3D twin, and that twin is the house you can play with below.
-            Nothing on this page reaches either house.
+            The Corvid House is where AI goes into every room next. It is
+            being designed first as a simulated 3D twin, and that twin is the
+            house you can play with below. Nothing on this page reaches the
+            real house.
           </p>
         </Container>
       </section>
@@ -211,8 +210,8 @@ export default function JarvisCase() {
             <p>
               Second, nothing about a particular house lives in the code. A
               house is a folder of configuration: its rooms, its devices, its
-              floor plans. The same hub serves the Faery House for real and the
-              Corvid House as a simulation, side by side.
+              floor plans. The same hub runs real devices and the Corvid
+              House&apos;s simulated twin, side by side.
             </p>
             <p>
               Third, an assistant that says &ldquo;done&rdquo; has to be
@@ -250,7 +249,7 @@ export default function JarvisCase() {
       <Band id="voice" soft>
         <Narrow>
           <HudLabel tone="magenta">Voice AI</HudLabel>
-          <h2 style={sectionTitleStyle}>&ldquo;Hey Faery House&rdquo;: speech, language and a voice, all on my own CPU.</h2>
+          <h2 style={sectionTitleStyle}>&ldquo;Hey Corvid House&rdquo;: speech, language and a voice, all on my own CPU.</h2>
           <Prose>
             <p>
               The voice client hears a room board&apos;s microphone over the
@@ -367,8 +366,8 @@ export default function JarvisCase() {
               the plans in one place, every guessed number in one table, and a
               check that the geometry is clean), exports to a web model of
               3,138 triangles and two floor plans. The hub serves it as a
-              second house, 14 rooms and 28 simulated lights and speakers, with
-              the same screens and scenes as the real one. Swapping a simulated
+              simulated house, 14 rooms and 28 simulated lights and speakers,
+              with the same screens and scenes a real house gets. Swapping a simulated
               device for a real one is a change to configuration, not code. A
               copy runs from a USB drive with plain Python.
             </p>

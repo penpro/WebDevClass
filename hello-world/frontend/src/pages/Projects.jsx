@@ -224,7 +224,7 @@ const PROJECTS = [
     tagline:
       'A voice assistant, room boards and a 3D twin of the next house, all running on hardware I own.',
     summary:
-      "AI that has to work in real rooms, not a chat window. It answers \"Hey Faery House\" with Whisper, a local Qwen2.5 3B model and a Piper voice, all on my own CPU: it hears through music and its own replies with an echo canceller I measured, works out which of two lights you meant by the colour it shows, and takes \"no, the other one\" without being woken again. It listens through ESP32-S3 room boards I wrote the firmware for, which take only HMAC-signed orders. Launch opens the Corvid House twin, simulated in your browser.",
+      "AI that has to work in real rooms, not a chat window. It answers \"Hey Corvid House\" with Whisper, a local Qwen2.5 3B model and a Piper voice, all on my own CPU: it hears through music and its own replies with an echo canceller I measured, works out which of two lights you meant by the colour it shows, and takes \"no, the other one\" without being woken again. It listens through ESP32-S3 room boards I wrote the firmware for, which take only HMAC-signed orders. Launch opens the Corvid House twin, simulated in your browser.",
     stack: ['Whisper', 'Qwen2.5 3B on llama.cpp', 'Piper TTS', 'Python', 'ESP-IDF / C', 'ESP32-S3', 'WebGL']
   },
   {
