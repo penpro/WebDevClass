@@ -122,6 +122,13 @@ const FEATURED = [
       'Runs language models entirely on your own machine: no cloud, no account, no telemetry. Picks a model sized to your GPU, answers from documents you grant it, and is in use at a law office to keep client information out of the cloud. Open source, MIT.'
   },
   {
+    to: '/projects/jarvis',
+    badge: 'AI in real spaces · voice AI',
+    title: 'Jarvis: AI in a lived-in house',
+    body:
+      'AI that has to work in real rooms, not a chat window. Whisper, a local Qwen2.5 3B model and a Piper voice run on my own CPU, with an echo canceller I measured and room boards running firmware I wrote. Apart from streaming music, none of it needs the internet. The write-up includes a 3D twin of the next house you can turn and light, simulated in your browser.'
+  },
+  {
     to: '/syzygy',
     badge: 'AI research · open access',
     title: 'Syzygy: PolicyPad, free and local',
@@ -666,8 +673,9 @@ export default function PenumbraHome() {
           <div
             style={{
               display: 'grid',
+              // Four cards: two per row on desktop, one per row below ~890px.
               gridTemplateColumns:
-                'repeat(auto-fit, minmax(280px, 1fr))',
+                'repeat(auto-fit, minmax(min(100%, 420px), 1fr))',
               gap: space.lg,
               marginTop: space['2xl']
             }}
