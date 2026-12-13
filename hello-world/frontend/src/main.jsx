@@ -23,6 +23,11 @@ import '@fontsource/jetbrains-mono/500.css'
 
 import App from './App.jsx'
 import { AuthProvider } from './AuthContext.jsx'
+import { installStaleBuildReload } from './staleBuild.js'
+
+// A tab left open across a deploy reloads itself into the new build the
+// first time a lazy page's chunk is missing, instead of showing an error.
+installStaleBuildReload()
 
 // Eager: the marketing landing. Visitors hit / first, so loading it
 // statically avoids a paint-then-loader flash on the most-shared URL.

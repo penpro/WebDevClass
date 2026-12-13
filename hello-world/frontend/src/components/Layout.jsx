@@ -17,6 +17,7 @@ import { colors, fonts, fontSizes, fontWeights, space } from '../theme.js';
 import NavBar from './NavBar.jsx';
 import Footer from './Footer.jsx';
 import ScrollProgress from './ScrollProgress.jsx';
+import { isStaleBuildError } from '../staleBuild.js';
 
 function PageFallback() {
   return (
@@ -40,6 +41,10 @@ function PageFallback() {
 }
 
 function PageError({ error }) {
+  // A missing chunk after a deploy is not a broken page: main.jsx is already
+  // reloading the tab into the new build. Say so, and offer the reload by hand
+  // in case the loop guard stopped it.
+  const stale = isStaleBuildError(error);
   return (
     <div
       style={{
@@ -71,7 +76,7 @@ function PageError({ error }) {
             marginBottom: space.sm
           }}
         >
-          This page blew up
+          {stale ? 'Site updated' : 'This page blew up'}
         </div>
         <h1
           style={{
@@ -83,7 +88,7 @@ function PageError({ error }) {
             letterSpacing: '-0.01em'
           }}
         >
-          Something rendered wrong here.
+          {stale ? 'A newer version of this site is live.' : 'Something rendered wrong here.'}
         </h1>
         <p
           style={{
@@ -93,8 +98,9 @@ function PageError({ error }) {
             lineHeight: 1.6
           }}
         >
-          The rest of the site is fine. Navigate away and come back, or
-          jump straight to the home page.
+          {stale
+            ? 'This tab was opened before the update. Reloading the page fetches the new version.'
+            : 'The rest of the site is fine. Navigate away and come back, or jump straight to the home page.'}
         </p>
         {error && error.message ? (
           <pre
@@ -116,6 +122,25 @@ function PageError({ error }) {
           </pre>
         ) : null}
         <div style={{ marginTop: space.lg, display: 'flex', gap: space.sm, justifyContent: 'center', flexWrap: 'wrap' }}>
+          {stale ? (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              style={{
+                padding: '0.6rem 1.2rem',
+                borderRadius: 6,
+                border: 'none',
+                cursor: 'pointer',
+                background: colors.accent,
+                color: colors.textOnAccent,
+                fontFamily: fonts.body,
+                fontWeight: fontWeights.semibold,
+                fontSize: fontSizes.sm
+              }}
+            >
+              Reload the page
+            </button>
+          ) : null}
           <Link
             to="/"
             style={{
