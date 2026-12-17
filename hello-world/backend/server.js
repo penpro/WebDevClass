@@ -55,6 +55,10 @@ const {
   adminRouter: previewAdminRouter,
   htmlRouter: previewHtmlRouter
 } = require('./previews');
+const {
+  adminRouter: filesAdminRouter,
+  publicRouter: filesPublicRouter
+} = require('./files');
 
 const app = express();
 const port = Number(process.env.PORT) || 3000;
@@ -324,6 +328,8 @@ app.use('/api/admin/blog', adminLimiter, blogAdminRouter);
 // Private preview-pages console API — also specific-before-broad. Upload is
 // multipart (multer), handled inside the router; everything else is JSON.
 app.use('/api/admin/previews', adminLimiter, previewAdminRouter);
+// Shared-files console API. Upload is multipart, streamed to disk.
+app.use('/api/admin/files', adminLimiter, filesAdminRouter);
 app.use('/api/admin', adminLimiter, adminRouter);
 // Blog public read API (list, single post, share-card PNG).
 app.use('/api/blog', blogPublicRouter);
@@ -337,6 +343,8 @@ app.use(blogHtmlRouter);
 // per-request lock check. nginx proxies /preview here (see ops/nginx). Kept
 // after the blog HTML router; both match disjoint path prefixes.
 app.use(previewHtmlRouter);
+// Shared file links: /files/<token>. nginx proxies /files/ here.
+app.use(filesPublicRouter);
 // Synthetic load-test endpoints. Header-gated; invisible to anyone who
 // isn't currently running a test through the diagnostics page.
 app.use('/api/loadtest', loadtestEndpoints);
@@ -411,6 +419,10 @@ process.on('unhandledRejection', (reason) => {
 // Loopback only: nginx is the sole client. Binding to all interfaces left the
 // app reachable on :3000 to anything the firewall let through.
 const host = process.env.HOST || '127.0.0.1';
-app.listen(port, host, () => {
+const server = app.listen(port, host, () => {
   console.log(`Backend listening on http://${host}:${port}`);
 });
+// Node gives a request 5 minutes to arrive in full by default. Shared-file
+// uploads stream straight through nginx at the uploader's speed, so 1 GB on a
+// home connection needs longer. nginx still drops a client that stalls.
+server.requestTimeout = 2 * 60 * 60 * 1000;
