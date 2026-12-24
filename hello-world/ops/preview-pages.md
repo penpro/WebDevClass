@@ -7,8 +7,34 @@ backend at `/preview/<slug>/`, stored on disk under `PREVIEW_ROOT`
 
 - **Unlisted** — nothing links to it, it's not in the sitemap, and it's
   served `X-Robots-Tag: noindex`. Anyone with the URL can open it.
-- **Locked** — visible only to you (a logged-in `super_admin`). A locked
-  URL returns 404 to everyone else, so it doesn't even reveal it exists.
+- **Account locked** — visible to you (a logged-in `super_admin`) and to the
+  emails you invite. It returns 404 to everyone else, so it doesn't even
+  reveal it exists. Tick it when uploading and the page is never public.
+
+## Inviting someone to a locked page
+
+Enter their email when uploading, or on the page's row afterwards, then **Copy
+invite link** and send it to them. The link takes them through sign-up or
+login and opens the page. Access needs both the link and an account with that
+email, because sign-up does not verify addresses. The same link keeps working
+as their way back in. **Remove** ends access immediately.
+
+## Answers saved from a page
+
+A page's own JavaScript can use `/api/preview-responses/<slug>`: `POST
+{payload}` saves, `GET` returns the caller's own submissions (everyone's for a
+`super_admin`), `DELETE /<id>` removes one of the caller's own. Set the
+encryption key once, or saving is refused with a 503:
+
+```bash
+grep -q '^PREVIEW_RESPONSES_KEY=.' ~/WebDevClass/hello-world/backend/.env || \
+  echo "PREVIEW_RESPONSES_KEY=$(openssl rand -hex 32)" >> ~/WebDevClass/hello-world/backend/.env
+pm2 restart hello-backend
+```
+
+Keep a copy of the key off the server: without it the saved answers cannot be
+read, including from a backup. Use **Replace file** to update a page; deleting
+it also deletes its invites and answers.
 
 ## One-time nginx change
 

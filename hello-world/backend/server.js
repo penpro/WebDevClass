@@ -55,6 +55,7 @@ const {
   adminRouter: previewAdminRouter,
   htmlRouter: previewHtmlRouter
 } = require('./previews');
+const { responsesRouter: previewResponsesRouter } = require('./previewAccess');
 const {
   adminRouter: filesAdminRouter,
   publicRouter: filesPublicRouter
@@ -331,6 +332,8 @@ app.use('/api/admin/previews', adminLimiter, previewAdminRouter);
 // Shared-files console API. Upload is multipart, streamed to disk.
 app.use('/api/admin/files', adminLimiter, filesAdminRouter);
 app.use('/api/admin', adminLimiter, adminRouter);
+// Answers saved from account-locked preview pages.
+app.use('/api/preview-responses', previewResponsesRouter);
 // Blog public read API (list, single post, share-card PNG).
 app.use('/api/blog', blogPublicRouter);
 // Blog HTML pages + dynamic sitemap/llms-full. nginx proxies /blog,

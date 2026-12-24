@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../AuthContext.jsx'
+import useNextPreview from '../hooks/useNextPreview.js'
 import {
   colors,
   fontSizes,
@@ -23,6 +24,8 @@ const MIN_PASSWORD_LENGTH = 8
 export default function Register() {
   const { register } = useAuth()
   const navigate = useNavigate()
+  const { search } = useLocation()
+  const nextPreview = useNextPreview()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -46,7 +49,7 @@ export default function Register() {
     setSubmitting(true)
     try {
       await register(email, password)
-      navigate('/', { replace: true })
+      if (!nextPreview) navigate('/', { replace: true })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -117,7 +120,7 @@ export default function Register() {
       >
         Already have an account?{' '}
         <Link
-          to="/login"
+          to={{ pathname: '/login', search: nextPreview ? search : '' }}
           style={{
             color: colors.accent,
             textDecoration: 'none',

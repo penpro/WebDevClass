@@ -1,0 +1,254 @@
+// previewAccess.js — who may open a locked preview page, and the answers
+// invited accounts save from one.
+//
+// ACCESS
+//   A locked page opens for a super_admin and for accounts holding a claimed
+//   invite. Claiming needs BOTH the invite token (in the link the operator
+//   sends) and a session whose account email is the invited one. Registration
+//   does not verify email, so an email match alone must never be enough.
+//   After the claim, access follows the account id, not the email.
+//
+// RESPONSES — /api/preview-responses/:slug
+//   GET     the caller's own submissions; a super_admin gets everyone's
+//   POST    save one submission: { payload: {...} }
+//   DELETE  /:id, the author only
+//   Everyone without access gets a 404, the same as a page that isn't there.
+//   Payloads are AES-256-GCM encrypted with PREVIEW_RESPONSES_KEY. This keeps
+//   answers out of database backups; it does not hide them from whoever runs
+//   the server.
+
+const crypto = require('crypto');
+const express = require('express');
+
+const pool = require('./db');
+const { requireAuth, SUPER_ADMIN_ROLES } = require('./auth');
+
+const SITE_ORIGIN = process.env.SITE_ORIGIN || 'https://penumbra-tech.com';
+const MAX_PAYLOAD = 90 * 1024; // express.json() stops at 100 KB
+
+function normalizeEmail(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+async function currentUser(req) {
+  if (!req.session || !req.session.userId) return null;
+  const [rows] = await pool.query(
+    'SELECT id, email, role FROM users WHERE id = ?',
+    [req.session.userId]
+  );
+  return rows[0] || null;
+}
+
+function isOwner(user) {
+  return !!user && SUPER_ADMIN_ROLES.has(user.role);
+}
+
+async function canOpen(page, user) {
+  if (!user) return false;
+  if (isOwner(user)) return true;
+  const [rows] = await pool.query(
+    'SELECT id FROM preview_invites WHERE page_id = ? AND user_id = ?',
+    [page.id, user.id]
+  );
+  return rows.length > 0;
+}
+
+// --- invites --------------------------------------------------------------
+
+function inviteToItem(row, slug) {
+  return {
+    id: row.id,
+    email: row.email,
+    claimed: !!row.user_id,
+    url: `${SITE_ORIGIN}/preview/${slug}/?invite=${row.token}`
+  };
+}
+
+async function addInvite(page, rawEmail) {
+  const email = normalizeEmail(rawEmail);
+  if (email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    const error = new Error('A valid email is required');
+    error.status = 400;
+    throw error;
+  }
+  await pool.query(
+    'INSERT IGNORE INTO preview_invites (page_id, email, token) VALUES (?, ?, ?)',
+    [page.id, email, crypto.randomBytes(24).toString('base64url')]
+  );
+  const [rows] = await pool.query(
+    'SELECT * FROM preview_invites WHERE page_id = ? AND email = ?',
+    [page.id, email]
+  );
+  return inviteToItem(rows[0], page.slug);
+}
+
+// Handle /preview/<slug>/?invite=<token>. Returns where to send the visitor:
+//   { redirect } | { wrongAccount: true } | null (token is not valid here)
+async function openInvite(page, token, user) {
+  const [rows] = await pool.query(
+    'SELECT * FROM preview_invites WHERE page_id = ? AND token = ?',
+    [page.id, String(token)]
+  );
+  const invite = rows[0];
+  if (!invite) return null;
+
+  const clean = `/preview/${page.slug}/`;
+  if (!user) {
+    const next = encodeURIComponent(`${clean}?invite=${invite.token}`);
+    return { redirect: `/${invite.user_id ? 'login' : 'register'}?next=${next}` };
+  }
+  if (isOwner(user) || invite.user_id === user.id) return { redirect: clean };
+  if (invite.user_id || normalizeEmail(user.email) !== invite.email) {
+    return { wrongAccount: true };
+  }
+  await pool.query(
+    'UPDATE preview_invites SET user_id = ?, claimed_at = NOW() WHERE id = ? AND user_id IS NULL',
+    [user.id, invite.id]
+  );
+  return { redirect: clean };
+}
+
+// --- encryption -----------------------------------------------------------
+
+function loadKey() {
+  const hex = process.env.PREVIEW_RESPONSES_KEY || '';
+  return /^[0-9a-f]{64}$/i.test(hex) ? Buffer.from(hex, 'hex') : null;
+}
+
+// The page and author are authenticated with the ciphertext, so a row copied
+// onto another account or page fails to decrypt.
+function aad(pageId, userId) {
+  return Buffer.from(`${pageId}:${userId}`);
+}
+
+function encrypt(key, text, pageId, userId) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(aad(pageId, userId));
+  const body = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64');
+}
+
+function decrypt(key, stored, pageId, userId) {
+  const raw = Buffer.from(stored, 'base64');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, raw.subarray(0, 12));
+  decipher.setAAD(aad(pageId, userId));
+  decipher.setAuthTag(raw.subarray(12, 28));
+  return Buffer.concat([
+    decipher.update(raw.subarray(28)),
+    decipher.final()
+  ]).toString('utf8');
+}
+
+// --- responses API --------------------------------------------------------
+
+const responsesRouter = express.Router();
+responsesRouter.use(requireAuth);
+responsesRouter.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
+responsesRouter.param('slug', async (req, res, next, slug) => {
+  try {
+    const [rows] = await pool.query(
+      'SELECT id, slug FROM preview_pages WHERE slug = ?',
+      [slug]
+    );
+    const user = await currentUser(req);
+    if (!rows[0] || !(await canOpen(rows[0], user))) {
+      return res.status(404).json({ error: 'Not found' });
+    }
+    req.page = rows[0];
+    req.viewer = user;
+    next();
+  } catch (error) {
+    console.error('[preview-responses] access check failed:', error);
+    res.status(500).json({ error: 'Access check failed' });
+  }
+});
+
+responsesRouter.get('/:slug', async (req, res) => {
+  try {
+    const owner = isOwner(req.viewer);
+    const key = loadKey();
+    const [rows] = await pool.query(
+      `SELECT r.id, r.user_id, r.payload, r.created_at, u.email
+         FROM preview_responses r JOIN users u ON u.id = r.user_id
+        WHERE r.page_id = ? ${owner ? '' : 'AND r.user_id = ?'}
+        ORDER BY r.id DESC`,
+      owner ? [req.page.id] : [req.page.id, req.viewer.id]
+    );
+    const responses = rows.map((row) => {
+      const item = {
+        id: row.id,
+        mine: row.user_id === req.viewer.id,
+        email: row.email,
+        createdAt: row.created_at,
+        payload: null
+      };
+      try {
+        item.payload = JSON.parse(
+          decrypt(key, row.payload, req.page.id, row.user_id)
+        );
+      } catch {
+        // Wrong or missing key. Report the row as unreadable, never as empty.
+        item.unreadable = true;
+      }
+      return item;
+    });
+    res.json({ viewer: { id: req.viewer.id, owner }, responses });
+  } catch (error) {
+    console.error('[preview-responses] list failed:', error);
+    res.status(500).json({ error: 'Failed to load answers' });
+  }
+});
+
+responsesRouter.post('/:slug', async (req, res) => {
+  try {
+    const { payload } = req.body || {};
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return res.status(400).json({ error: 'Nothing to save' });
+    }
+    const text = JSON.stringify(payload);
+    if (Buffer.byteLength(text) > MAX_PAYLOAD) {
+      return res.status(413).json({ error: 'That is too long to save' });
+    }
+    const key = loadKey();
+    if (!key) {
+      console.error('[preview-responses] PREVIEW_RESPONSES_KEY is not set');
+      return res.status(503).json({ error: 'Saving is not set up on the server yet' });
+    }
+    const [result] = await pool.query(
+      'INSERT INTO preview_responses (page_id, user_id, payload) VALUES (?, ?, ?)',
+      [req.page.id, req.viewer.id, encrypt(key, text, req.page.id, req.viewer.id)]
+    );
+    res.status(201).json({ id: result.insertId });
+  } catch (error) {
+    console.error('[preview-responses] save failed:', error);
+    res.status(500).json({ error: 'Failed to save' });
+  }
+});
+
+responsesRouter.delete('/:slug/:id', async (req, res) => {
+  try {
+    const [result] = await pool.query(
+      'DELETE FROM preview_responses WHERE id = ? AND page_id = ? AND user_id = ?',
+      [req.params.id, req.page.id, req.viewer.id]
+    );
+    if (!result.affectedRows) return res.status(404).json({ error: 'Not found' });
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('[preview-responses] delete failed:', error);
+    res.status(500).json({ error: 'Failed to delete' });
+  }
+});
+
+module.exports = {
+  responsesRouter,
+  currentUser,
+  canOpen,
+  addInvite,
+  inviteToItem,
+  openInvite
+};

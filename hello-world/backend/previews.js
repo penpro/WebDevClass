@@ -5,8 +5,9 @@
 // page served at /preview/<slug>/. Pages are UNLISTED: never linked, never
 // in the sitemap, and served with `X-Robots-Tag: noindex` so a URL can be
 // handed to a client without exposing it site-wide. A page can be LOCKED,
-// which gates it behind a super_admin session — non-owners get a 404, so a
-// locked URL does not even reveal that something lives there.
+// which gates it behind an account: a super_admin, or anyone invited by email
+// (see previewAccess.js). Everyone else gets a 404, so a locked URL does not
+// even reveal that something lives there.
 //
 // WHY THE BACKEND SERVES /preview (not nginx static)
 // --------------------------------------------------
@@ -37,6 +38,13 @@ const AdmZip = require('adm-zip');
 
 const pool = require('./db');
 const { requireSuperAdmin } = require('./auth');
+const {
+  currentUser,
+  canOpen,
+  addInvite,
+  inviteToItem,
+  openInvite
+} = require('./previewAccess');
 
 const adminRouter = express.Router();
 // strict routing so `/preview/x` and `/preview/x/` are distinct routes and
@@ -223,16 +231,17 @@ async function extractZip(dir, buffer) {
   return { entry: 'index.html', bytes, files };
 }
 
-async function isSuperAdminReq(req) {
-  if (!req.session || !req.session.userId) return false;
-  try {
-    const [rows] = await pool.query('SELECT role FROM users WHERE id = ?', [
-      req.session.userId
-    ]);
-    return !!rows[0] && rows[0].role === 'super_admin';
-  } catch {
-    return false;
+// 'zip', 'html', or null when the upload is neither.
+function uploadKind(file) {
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (
+    ext === '.zip' ||
+    file.mimetype === 'application/zip' ||
+    file.mimetype === 'application/x-zip-compressed'
+  ) {
+    return 'zip';
   }
+  return ext === '.html' || ext === '.htm' ? 'html' : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -244,7 +253,17 @@ adminRouter.get('/', requireSuperAdmin, async (req, res) => {
     const [rows] = await pool.query(
       'SELECT * FROM preview_pages ORDER BY created_at DESC'
     );
-    res.json(rows.map(rowToItem));
+    const [invites] = await pool.query(
+      'SELECT * FROM preview_invites ORDER BY id'
+    );
+    res.json(
+      rows.map((row) => ({
+        ...rowToItem(row),
+        invites: invites
+          .filter((i) => i.page_id === row.id)
+          .map((i) => inviteToItem(i, row.slug))
+      }))
+    );
   } catch (err) {
     console.error('[previews] list failed:', err);
     res.status(500).json({ error: 'Failed to load preview pages' });
@@ -252,18 +271,24 @@ adminRouter.get('/', requireSuperAdmin, async (req, res) => {
 });
 
 // POST /api/admin/previews — multipart: file (.html or .zip) + title? + slug?
+//   + locked? ('1') + email? (invite this address; only with locked)
+// A page uploaded as locked is never public, not even briefly.
 adminRouter.post('/', requireSuperAdmin, upload.single('file'), async (req, res) => {
   try {
     const file = req.file;
     if (!file) return res.status(400).json({ error: 'No file uploaded' });
 
-    const ext = path.extname(file.originalname || '').toLowerCase();
-    const isZip =
-      ext === '.zip' ||
-      file.mimetype === 'application/zip' ||
-      file.mimetype === 'application/x-zip-compressed';
-    const isHtml = ext === '.html' || ext === '.htm';
-    if (!isZip && !isHtml) {
+    const kind = uploadKind(file);
+    const isZip = kind === 'zip';
+    const isHtml = kind === 'html';
+    const locked = req.body.locked === '1' ? 1 : 0;
+    const inviteEmail = String(req.body.email || '').trim();
+    if (inviteEmail && !locked) {
+      return res
+        .status(400)
+        .json({ error: 'Tick "Account locked" to invite an email' });
+    }
+    if (!kind) {
       return res
         .status(400)
         .json({ error: 'Upload a single .html file or a .zip bundle' });
@@ -317,31 +342,47 @@ adminRouter.post('/', requireSuperAdmin, upload.single('file'), async (req, res)
 
     const [result] = await pool.query(
       `INSERT INTO preview_pages (slug, title, entry, kind, bytes, files, locked)
-       VALUES (?, ?, ?, ?, ?, ?, 0)`,
-      [slug, title, meta.entry, isZip ? 'zip' : 'html', meta.bytes, meta.files]
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [slug, title, meta.entry, kind, meta.bytes, meta.files, locked]
     );
 
     await logAdminAction(req.session.userId, 'preview_create', result.insertId, {
       slug,
       title,
-      kind: isZip ? 'zip' : 'html',
-      files: meta.files
+      kind,
+      files: meta.files,
+      locked: !!locked
     });
 
-    res.status(201).json(
-      rowToItem({
+    // The page is already published (and locked) here, so a bad email is
+    // reported alongside it rather than failing the upload.
+    let invites = [];
+    let inviteError;
+    if (inviteEmail) {
+      try {
+        invites = [await addInvite({ id: result.insertId, slug }, inviteEmail)];
+      } catch (e) {
+        if (!e.status) console.error('[previews] invite failed:', e);
+        inviteError = e.status ? e.message : 'Could not create the invite';
+      }
+    }
+
+    res.status(201).json({
+      ...rowToItem({
         id: result.insertId,
         slug,
         title,
         entry: meta.entry,
-        kind: isZip ? 'zip' : 'html',
+        kind,
         bytes: meta.bytes,
         files: meta.files,
-        locked: 0,
+        locked,
         created_at: new Date(),
         updated_at: new Date()
-      })
-    );
+      }),
+      invites,
+      inviteError
+    });
   } catch (err) {
     console.error('[previews] create failed:', err);
     res.status(500).json({ error: 'Failed to publish preview page' });
@@ -370,6 +411,94 @@ adminRouter.patch('/:id', requireSuperAdmin, async (req, res) => {
   } catch (err) {
     console.error('[previews] lock failed:', err);
     res.status(500).json({ error: 'Failed to update lock' });
+  }
+});
+
+// Load the :id page for the routes below, or answer 400/404 and return null.
+async function pageById(req, res) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: 'Invalid id' });
+    return null;
+  }
+  const [rows] = await pool.query('SELECT * FROM preview_pages WHERE id = ?', [id]);
+  if (!rows.length) {
+    res.status(404).json({ error: 'Preview not found' });
+    return null;
+  }
+  return rows[0];
+}
+
+// PUT /api/admin/previews/:id/file — swap the page's files. The URL, lock,
+// invites and saved answers stay (deleting and re-uploading loses them).
+adminRouter.put('/:id/file', requireSuperAdmin, upload.single('file'), async (req, res) => {
+  try {
+    const page = await pageById(req, res);
+    if (!page) return;
+    const kind = req.file ? uploadKind(req.file) : null;
+    if (!kind) {
+      return res
+        .status(400)
+        .json({ error: 'Upload a single .html file or a .zip bundle' });
+    }
+    // Unpack beside the live copy first, so a bad upload leaves the page up.
+    // The dot keeps this directory unreachable: no valid slug contains one.
+    const dir = pageDir(page.slug);
+    const staged = `${dir}.new`;
+    await fsp.rm(staged, { recursive: true, force: true });
+    let meta;
+    try {
+      meta = kind === 'zip'
+        ? await extractZip(staged, req.file.buffer)
+        : await writeSingleHtml(staged, req.file.buffer);
+    } catch (e) {
+      await fsp.rm(staged, { recursive: true, force: true }).catch(() => {});
+      return res.status(400).json({ error: e.message || 'Could not unpack upload' });
+    }
+    await fsp.rm(dir, { recursive: true, force: true });
+    await fsp.rename(staged, dir);
+    await pool.query(
+      'UPDATE preview_pages SET entry = ?, kind = ?, bytes = ?, files = ? WHERE id = ?',
+      [meta.entry, kind, meta.bytes, meta.files, page.id]
+    );
+    await logAdminAction(req.session.userId, 'preview_replace', page.id, {
+      slug: page.slug,
+      files: meta.files
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[previews] replace failed:', err);
+    res.status(500).json({ error: 'Failed to replace the file' });
+  }
+});
+
+// POST /api/admin/previews/:id/invites — body: { email }
+adminRouter.post('/:id/invites', requireSuperAdmin, async (req, res) => {
+  try {
+    const page = await pageById(req, res);
+    if (!page) return;
+    res.status(201).json(await addInvite(page, req.body.email));
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    console.error('[previews] invite failed:', err);
+    res.status(500).json({ error: 'Failed to add the invite' });
+  }
+});
+
+// DELETE /api/admin/previews/:id/invites/:inviteId — access ends at once;
+// answers already saved are kept.
+adminRouter.delete('/:id/invites/:inviteId', requireSuperAdmin, async (req, res) => {
+  try {
+    const page = await pageById(req, res);
+    if (!page) return;
+    await pool.query('DELETE FROM preview_invites WHERE id = ? AND page_id = ?', [
+      req.params.inviteId,
+      page.id
+    ]);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[previews] invite removal failed:', err);
+    res.status(500).json({ error: 'Failed to remove the invite' });
   }
 });
 
@@ -407,15 +536,20 @@ adminRouter.delete('/:id', requireSuperAdmin, async (req, res) => {
 // ---------------------------------------------------------------------------
 
 function send404(res) {
+  sendNotice(res, 404, '404 — no preview here.');
+}
+
+// `message` is always one of this file's own strings, never user input.
+function sendNotice(res, status, message) {
   res
-    .status(404)
+    .status(status)
     .type('html')
     .set('X-Robots-Tag', 'noindex, nofollow')
     .send(
-      '<!doctype html><meta charset="utf-8"><title>Not found</title>' +
+      '<!doctype html><meta charset="utf-8"><title>Private page</title>' +
         '<body style="margin:0;height:100vh;display:grid;place-items:center;' +
         'font-family:system-ui,sans-serif;background:#07021a;color:#a4b0c4">' +
-        '<p>404 — no preview here.</p></body>'
+        `<p>${message}</p></body>`
     );
 }
 
@@ -441,9 +575,21 @@ async function serve(req, res) {
     const page = await loadPage(slug);
     if (!page) return send404(res);
 
-    if (page.locked && !(await isSuperAdminReq(req))) {
-      // Hide existence entirely from non-owners.
-      return send404(res);
+    if (page.locked) {
+      const user = await currentUser(req);
+      if (rest === '' && req.query.invite) {
+        const outcome = await openInvite(page, req.query.invite, user);
+        res.set('Cache-Control', 'no-store');
+        if (!outcome) return send404(res);
+        if (outcome.redirect) return res.redirect(302, outcome.redirect);
+        return sendNotice(
+          res,
+          403,
+          'This invitation is for a different account. Log out, then open the link again.'
+        );
+      }
+      // Hide existence entirely from everyone else.
+      if (!(await canOpen(page, user))) return send404(res);
     }
 
     const relative = rest === '' ? page.entry || 'index.html' : rest;

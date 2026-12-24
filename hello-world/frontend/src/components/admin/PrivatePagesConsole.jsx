@@ -4,9 +4,11 @@
 // Upload a self-contained .html file or a .zip static-site bundle; each is
 // published to an UNLISTED URL (/preview/<slug>/) you can hand to a client, 
 // nothing links to it and it's flagged noindex, but anyone with the URL can
-// open it. "Lock" flips a page to super-admin-only (a locked URL 404s for
-// everyone else). Every page's URL is listed here with a copy button so you
-// never lose one. Delete removes the row and the files.
+// open it. "Account locked" limits a page to you and the emails you invite (it
+// 404s for everyone else); each invite has its own link to send. Every page's
+// URL is listed here with a copy button so you never lose one. "Replace file"
+// swaps the files and keeps everything else; Delete removes the page, its
+// files, its invites and any answers saved from it.
 //
 // The upload is multipart/form-data, so it uses a raw fetch (apiFetch always
 // sends application/json). List / lock / delete go through apiFetch.
@@ -57,7 +59,10 @@ export default function PrivatePagesConsole() {
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null); // {tone, text, url?}
-  const [copied, setCopied] = useState(null); // id just copied
+  const [copied, setCopied] = useState(null); // URL just copied
+  const [locked, setLocked] = useState(false);
+  const [email, setEmail] = useState('');
+  const [newInvite, setNewInvite] = useState({}); // page id -> email being typed
   const fileRef = useRef(null);
 
   async function refresh() {
@@ -93,6 +98,10 @@ export default function PrivatePagesConsole() {
       fd.append('file', file);
       if (title.trim()) fd.append('title', title.trim());
       if (slug.trim()) fd.append('slug', slug.trim());
+      if (locked) {
+        fd.append('locked', '1');
+        if (email.trim()) fd.append('email', email.trim());
+      }
       // Raw fetch: multipart needs the browser to set its own boundary, so
       // we can't route this through apiFetch (which forces JSON).
       const res = await fetch('/api/admin/previews', {
@@ -104,11 +113,22 @@ export default function PrivatePagesConsole() {
       if (!res.ok) {
         throw new Error((data && data.error) || `Upload failed (${res.status})`);
       }
-      setMessage({
-        tone: 'ok',
-        text: `Published "${data.title}".`,
-        url: data.path
-      });
+      setMessage(
+        data.inviteError
+          ? {
+              tone: 'err',
+              text: `Published "${data.title}" (locked), but the invite failed: ${data.inviteError}. Add it below.`
+            }
+          : {
+              tone: 'ok',
+              text: data.invites?.length
+                ? `Published "${data.title}". Copy the invite link below and send it to ${data.invites[0].email}.`
+                : `Published "${data.title}".`,
+              url: data.path
+            }
+      );
+      setLocked(false);
+      setEmail('');
       setTitle('');
       setSlug('');
       setSlugTouched(false);
@@ -123,6 +143,14 @@ export default function PrivatePagesConsole() {
   }
 
   async function toggleLock(page) {
+    if (
+      page.locked &&
+      !window.confirm(
+        `Unlock "${page.title}"? Anyone with the URL will be able to open it.`
+      )
+    ) {
+      return;
+    }
     try {
       await apiFetch(`/admin/previews/${page.id}`, {
         method: 'PATCH',
@@ -137,7 +165,7 @@ export default function PrivatePagesConsole() {
   async function remove(page) {
     if (
       !window.confirm(
-        `Delete "${page.title}" (/preview/${page.slug}/) permanently? The files are removed too. This cannot be undone.`
+        `Delete "${page.title}" (/preview/${page.slug}/) permanently? The files, invites and any answers saved from it are removed too. This cannot be undone.`
       )
     ) {
       return;
@@ -150,11 +178,60 @@ export default function PrivatePagesConsole() {
     }
   }
 
-  async function copyUrl(page) {
+  async function replaceFile(page, input) {
+    const next = input.files && input.files[0];
+    if (!next) return;
     try {
-      await navigator.clipboard.writeText(page.url);
-      setCopied(page.id);
-      setTimeout(() => setCopied((c) => (c === page.id ? null : c)), 1500);
+      const fd = new FormData();
+      fd.append('file', next);
+      const res = await fetch(`/api/admin/previews/${page.id}/file`, {
+        method: 'PUT',
+        credentials: 'include',
+        body: fd
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error((data && data.error) || `Upload failed (${res.status})`);
+      }
+      setMessage({ tone: 'ok', text: `Replaced "${page.title}".`, url: page.path });
+      refresh();
+    } catch (err) {
+      setMessage({ tone: 'err', text: err.message });
+    } finally {
+      input.value = '';
+    }
+  }
+
+  async function invite(page) {
+    try {
+      await apiFetch(`/admin/previews/${page.id}/invites`, {
+        method: 'POST',
+        body: JSON.stringify({ email: newInvite[page.id] || '' })
+      });
+      setNewInvite((prev) => ({ ...prev, [page.id]: '' }));
+      refresh();
+    } catch (err) {
+      setMessage({ tone: 'err', text: err.message });
+    }
+  }
+
+  async function uninvite(page, inv) {
+    if (!window.confirm(`Remove ${inv.email}'s access to "${page.title}"?`)) return;
+    try {
+      await apiFetch(`/admin/previews/${page.id}/invites/${inv.id}`, {
+        method: 'DELETE'
+      });
+      refresh();
+    } catch (err) {
+      setMessage({ tone: 'err', text: err.message });
+    }
+  }
+
+  async function copyUrl(url) {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(url);
+      setTimeout(() => setCopied((c) => (c === url ? null : c)), 1500);
     } catch {
       setMessage({ tone: 'err', text: 'Clipboard blocked, select the URL and copy manually.' });
     }
@@ -187,8 +264,8 @@ export default function PrivatePagesConsole() {
         an unlisted URL at <code>/preview/&lt;slug&gt;/</code>, nothing links
         to it and it's marked noindex, so you can hand the link to a client.
         Every URL is listed below so you never lose one.{' '}
-        <strong style={{ color: colors.text }}>Lock</strong> makes a page
-        visible only to you (a locked URL 404s for everyone else).
+        <strong style={{ color: colors.text }}>Account locked</strong> limits a
+        page to you and the emails you invite; it 404s for everyone else.
       </div>
 
       <div
@@ -236,6 +313,38 @@ export default function PrivatePagesConsole() {
             placeholder="luminous-vibrations"
           />
         </label>
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: space.xs,
+            minHeight: 44,
+            color: colors.text,
+            fontSize: fontSizes.sm,
+            cursor: 'pointer'
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={locked}
+            onChange={(e) => setLocked(e.target.checked)}
+          />
+          Account locked
+        </label>
+        {locked && (
+          <label style={fieldLabelStyle}>
+            Who can open it (they create an account with this email; leave blank
+            for only you)
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              style={fieldInputStyle}
+              placeholder="name@example.com"
+              autoComplete="off"
+            />
+          </label>
+        )}
       </div>
 
       <div
@@ -375,12 +484,69 @@ export default function PrivatePagesConsole() {
                   </code>
                   <button
                     type="button"
-                    onClick={() => copyUrl(page)}
+                    onClick={() => copyUrl(page.url)}
                     style={{ ...rowBtnStyle, flex: 'none' }}
                   >
-                    {copied === page.id ? 'Copied ✓' : 'Copy'}
+                    {copied === page.url ? 'Copied ✓' : 'Copy'}
                   </button>
                 </div>
+                {page.locked && (
+                  <div style={{ marginTop: space.sm }}>
+                    {(page.invites || []).map((inv) => (
+                      <div
+                        key={inv.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: space.xs,
+                          flexWrap: 'wrap',
+                          marginBottom: '0.3rem',
+                          color: colors.textSecondary,
+                          fontSize: fontSizes.xs
+                        }}
+                      >
+                        <span style={{ overflowWrap: 'anywhere' }}>
+                          {inv.email} · {inv.claimed ? 'has access' : 'link not used yet'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => copyUrl(inv.url)}
+                          style={rowBtnStyle}
+                        >
+                          {copied === inv.url ? 'Copied ✓' : 'Copy invite link'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => uninvite(page, inv)}
+                          style={rowBtnStyle}
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                    <div style={{ display: 'flex', gap: space.xs, alignItems: 'center' }}>
+                      <input
+                        type="email"
+                        aria-label={`Invite an email to ${page.title}`}
+                        value={newInvite[page.id] || ''}
+                        onChange={(e) =>
+                          setNewInvite((prev) => ({ ...prev, [page.id]: e.target.value }))
+                        }
+                        style={{ ...fieldInputStyle, marginTop: 0, maxWidth: 260 }}
+                        placeholder="Invite an email"
+                        autoComplete="off"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => invite(page)}
+                        disabled={!(newInvite[page.id] || '').trim()}
+                        style={{ ...rowBtnStyle, flex: 'none' }}
+                      >
+                        Invite
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
               <div style={{ display: 'flex', gap: space.xs, flexWrap: 'wrap' }}>
                 <a
@@ -394,6 +560,15 @@ export default function PrivatePagesConsole() {
                 <button type="button" onClick={() => toggleLock(page)} style={rowBtnStyle}>
                   {page.locked ? 'Unlock' : 'Lock'}
                 </button>
+                <label style={rowBtnStyle}>
+                  Replace file
+                  <input
+                    type="file"
+                    accept=".html,.htm,.zip,text/html,application/zip"
+                    onChange={(e) => replaceFile(page, e.target)}
+                    style={{ display: 'none' }}
+                  />
+                </label>
                 <button
                   type="button"
                   onClick={() => remove(page)}

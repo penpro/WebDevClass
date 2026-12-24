@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../AuthContext.jsx'
+import useNextPreview from '../hooks/useNextPreview.js'
 import {
   colors,
   fonts,
@@ -25,6 +26,7 @@ export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
   const from = location.state?.from || '/'
+  const nextPreview = useNextPreview()
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -37,7 +39,7 @@ export default function Login() {
     setSubmitting(true)
     try {
       await login(email, password)
-      navigate(from, { replace: true })
+      if (!nextPreview) navigate(from, { replace: true })
     } catch (err) {
       setError(err.message)
     } finally {
@@ -92,7 +94,9 @@ export default function Login() {
         }}
       >
         Need an account?{' '}
-        <Link to="/register" style={authLinkStyle}>
+        <Link
+          to={{ pathname: '/register', search: nextPreview ? location.search : '' }}
+          style={authLinkStyle}>
           Sign up
         </Link>
       </p>
