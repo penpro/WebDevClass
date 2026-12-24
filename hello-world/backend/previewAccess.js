@@ -12,6 +12,9 @@
 //   GET     the caller's own submissions; a super_admin gets everyone's
 //   POST    save one submission: { payload: {...} }
 //   DELETE  /:id, the author only
+//   POST    /:id/email, the author only: { me, owner, text } emails `text`
+//           (the page's own rendering) to the author and/or the super_admins.
+//           Addresses always come from the users table, never the request.
 //   Everyone without access gets a 404, the same as a page that isn't there.
 //   Payloads are AES-256-GCM encrypted with PREVIEW_RESPONSES_KEY. This keeps
 //   answers out of database backups; it does not hide them from whoever runs
@@ -19,9 +22,12 @@
 
 const crypto = require('crypto');
 const express = require('express');
+const rateLimit = require('express-rate-limit');
 
 const pool = require('./db');
 const { requireAuth, SUPER_ADMIN_ROLES } = require('./auth');
+const { sendMail } = require('./mailer');
+const rateLimiterState = require('./rateLimiterState');
 
 const SITE_ORIGIN = process.env.SITE_ORIGIN || 'https://penumbra-tech.com';
 const MAX_PAYLOAD = 90 * 1024; // express.json() stops at 100 KB
@@ -227,6 +233,55 @@ responsesRouter.post('/:slug', async (req, res) => {
   } catch (error) {
     console.error('[preview-responses] save failed:', error);
     res.status(500).json({ error: 'Failed to save' });
+  }
+});
+
+const emailLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many emails, try again in an hour' },
+  skip: () => rateLimiterState.isDisabled()
+});
+
+responsesRouter.post('/:slug/:id/email', emailLimiter, async (req, res) => {
+  try {
+    const { me, owner } = req.body || {};
+    const text = String((req.body && req.body.text) || '');
+    if (!text.trim() || Buffer.byteLength(text) > MAX_PAYLOAD) {
+      return res.status(400).json({ error: 'Nothing to email, or too long' });
+    }
+    // Without SMTP, sendMail prints the whole message to the server log.
+    // These answers must never end up there.
+    if (!process.env.SMTP_HOST) {
+      return res.status(503).json({ error: 'Email is not set up on the server' });
+    }
+    const [saved] = await pool.query(
+      `SELECT p.title FROM preview_responses r JOIN preview_pages p ON p.id = r.page_id
+        WHERE r.id = ? AND r.page_id = ? AND r.user_id = ?`,
+      [req.params.id, req.page.id, req.viewer.id]
+    );
+    if (!saved.length) return res.status(404).json({ error: 'Not found' });
+
+    const to = new Set();
+    if (me === true) to.add(normalizeEmail(req.viewer.email));
+    if (owner === true) {
+      const [owners] = await pool.query('SELECT email FROM users WHERE role IN (?)', [
+        [...SUPER_ADMIN_ROLES]
+      ]);
+      owners.forEach((row) => to.add(normalizeEmail(row.email)));
+    }
+    if (!to.size) return res.status(400).json({ error: 'Nobody to email' });
+
+    // One message each, so no one sees who else got a copy.
+    for (const address of to) {
+      await sendMail({ to: address, subject: saved[0].title, text });
+    }
+    res.json({ sent: to.size });
+  } catch (error) {
+    console.error('[preview-responses] email failed:', error.message);
+    res.status(502).json({ error: 'The email could not be sent' });
   }
 });
 
