@@ -247,20 +247,54 @@ function layout(blocks) {
   return out;
 }
 
+// The shared page around a message. `inner` is table rows, already escaped.
+// The preheader is what an inbox shows beside the subject; without one it
+// would show the first lines of the message.
+function shell(title, preheader, inner) {
+  const hidden = esc(preheader, 200) + '&#847;&zwnj;&nbsp;'.repeat(60);
+  return (
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${esc(title, 200)}</title><style>:root{color-scheme:dark}${ROW_CSS}</style></head>` +
+    `<body bgcolor="${PAGE}" style="margin:0;${paint(PAGE)}"><div style="display:none;max-height:0;overflow:hidden">${hidden}</div>` +
+    `${table(`<tr><td align="center" bgcolor="${PAGE}" style="${paint(PAGE)};padding:18px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" align="center" style="max-width:640px;text-align:left;font:16px/1.5 'Segoe UI',Helvetica,Arial,sans-serif;color:${INK}">${inner}</table></td></tr>`)}</body></html>`
+  );
+}
+
+// An invitation to a locked page. The first line of the operator's message is
+// set large in script, the rest below it. This is the only message with a
+// link; reports can't have one, because invited accounts write those.
+function renderInvite({ message, url, email, claimed }) {
+  const [first, ...rest] = (str(message, 2000).trim() || 'You’re invited').split('\n');
+  const body = rest.join('\n').trim();
+  const how = claimed
+    ? `Sign in with ${email} and it opens.`
+    : `You’ll make an account with this address, ${email}, and then it opens. The invitation only works for you, so please don’t forward it.`;
+  const inner =
+    row(
+      `background-color:#5c1937;background-image:linear-gradient(140deg,#3b0d22 0%,#7d2148 60%,#8f3a4a 100%);padding:44px 28px 46px;border-radius:26px;border:1px solid ${GOLD};text-align:center`,
+      `<div style="font:400 38px/1.3 ${SCRIPT};color:#ffe9ec">${esc(first)}</div>` +
+        `<div style="width:90px;height:1px;margin:22px auto;background:${GOLD};${EMPTY}">&nbsp;</div>` +
+        (body ? `<p style="margin:0 0 30px;font:400 19px/1.6 ${SERIF};color:#ffeaee">${esc(body)}</p>` : '') +
+        `<a href="${esc(url)}" style="display:inline-block;padding:15px 34px;border-radius:30px;background:${GOLD};color:#2a0f18;font-size:17px;font-weight:700;text-decoration:none">Open your invitation</a>`,
+      '#5c1937'
+    ) +
+    row(
+      'padding:6px 24px',
+      `<p style="margin:0;text-align:center;font-size:14px;color:${SOFT}">${esc(how)} Keep this email: the same button is your way back in.</p>`
+    );
+  return {
+    html: shell('You’re invited', 'Something private, just for you.', inner),
+    text: [first, ...(body ? ['', body] : []), '', 'Open your invitation:', url, '', `${how} Keep this email: the same link is your way back in.`].join('\n')
+  };
+}
+
 // Returns { html, text }, or null when there is nothing to show.
 function renderReport(report) {
   const blocks = list(report && report.blocks, 80).filter((b) =>
     Object.prototype.hasOwnProperty.call(BLOCKS, String(b.type))
   );
   if (!blocks.length) return null;
-  // The preheader is what an inbox shows beside the subject. Without one it
-  // would show the first lines of the report.
-  const hidden = esc(report.preheader || 'Open to read.', 200) + '&#847;&zwnj;&nbsp;'.repeat(60);
-  const html =
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${esc(report.title, 200)}</title><style>:root{color-scheme:dark}${ROW_CSS}</style></head>` +
-    `<body bgcolor="${PAGE}" style="margin:0;${paint(PAGE)}"><div style="display:none;max-height:0;overflow:hidden">${hidden}</div>` +
-    `${table(`<tr><td align="center" bgcolor="${PAGE}" style="${paint(PAGE)};padding:18px 10px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" align="center" style="max-width:640px;text-align:left;font:16px/1.5 'Segoe UI',Helvetica,Arial,sans-serif;color:${INK}">${layout(blocks)}</table></td></tr>`)}</body></html>`;
+  const html = shell(report.title, report.preheader || 'Open to read.', layout(blocks));
   return { html, text: blocks.flatMap((b) => BLOCKS[b.type].text(b)).join('\n') };
 }
 
-module.exports = { renderReport };
+module.exports = { renderReport, renderInvite };

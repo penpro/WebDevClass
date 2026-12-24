@@ -43,6 +43,7 @@ const {
   canOpen,
   addInvite,
   inviteToItem,
+  emailInvite,
   openInvite
 } = require('./previewAccess');
 
@@ -482,6 +483,22 @@ adminRouter.post('/:id/invites', requireSuperAdmin, async (req, res) => {
     if (err.status) return res.status(err.status).json({ error: err.message });
     console.error('[previews] invite failed:', err);
     res.status(500).json({ error: 'Failed to add the invite' });
+  }
+});
+
+// POST /api/admin/previews/:id/invites/:inviteId/email
+//   body: { message?, preview? } — preview sends it to the operator instead.
+adminRouter.post('/:id/invites/:inviteId/email', requireSuperAdmin, async (req, res) => {
+  try {
+    const page = await pageById(req, res);
+    if (!page) return;
+    const { message, preview } = req.body || {};
+    const me = preview === true ? (await currentUser(req)).email : null;
+    res.json(await emailInvite(page, req.params.inviteId, message, me));
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    console.error('[previews] invite email failed:', err);
+    res.status(500).json({ error: 'Failed to email the invite' });
   }
 });
 

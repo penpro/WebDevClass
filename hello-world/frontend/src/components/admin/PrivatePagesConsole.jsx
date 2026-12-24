@@ -5,7 +5,8 @@
 // published to an UNLISTED URL (/preview/<slug>/) you can hand to a client, 
 // nothing links to it and it's flagged noindex, but anyone with the URL can
 // open it. "Account locked" limits a page to you and the emails you invite (it
-// 404s for everyone else); each invite has its own link to send. Every page's
+// 404s for everyone else); each invite can be emailed from here with a note, or
+// its link copied and sent by hand. Every page's
 // URL is listed here with a copy button so you never lose one. "Replace file"
 // swaps the files and keeps everything else; Delete removes the page, its
 // files, its invites and any answers saved from it.
@@ -25,6 +26,7 @@ import {
 } from '../../theme.js';
 import Card from '../Card.jsx';
 import Button from '../Button.jsx';
+import InviteComposer from './InviteComposer.jsx';
 
 function slugify(s) {
   return String(s)
@@ -51,6 +53,11 @@ function formatDate(d) {
   });
 }
 
+function inviteStatus(inv) {
+  if (inv.claimed) return 'has access';
+  return inv.emailedAt ? `invited ${formatDate(inv.emailedAt)}, not opened yet` : 'not invited yet';
+}
+
 export default function PrivatePagesConsole() {
   const [pages, setPages] = useState(null);
   const [title, setTitle] = useState('');
@@ -63,6 +70,7 @@ export default function PrivatePagesConsole() {
   const [locked, setLocked] = useState(false);
   const [email, setEmail] = useState('');
   const [newInvite, setNewInvite] = useState({}); // page id -> email being typed
+  const [composing, setComposing] = useState(null); // invite id being written
   const fileRef = useRef(null);
 
   async function refresh() {
@@ -122,11 +130,12 @@ export default function PrivatePagesConsole() {
           : {
               tone: 'ok',
               text: data.invites?.length
-                ? `Published "${data.title}". Copy the invite link below and send it to ${data.invites[0].email}.`
+                ? `Published "${data.title}". Now send ${data.invites[0].email} the invitation below.`
                 : `Published "${data.title}".`,
               url: data.path
             }
       );
+      if (data.invites?.length) setComposing(data.invites[0].id);
       setLocked(false);
       setEmail('');
       setTitle('');
@@ -204,11 +213,12 @@ export default function PrivatePagesConsole() {
 
   async function invite(page) {
     try {
-      await apiFetch(`/admin/previews/${page.id}/invites`, {
+      const added = await apiFetch(`/admin/previews/${page.id}/invites`, {
         method: 'POST',
         body: JSON.stringify({ email: newInvite[page.id] || '' })
       });
       setNewInvite((prev) => ({ ...prev, [page.id]: '' }));
+      setComposing(added.id);
       refresh();
     } catch (err) {
       setMessage({ tone: 'err', text: err.message });
@@ -506,8 +516,16 @@ export default function PrivatePagesConsole() {
                         }}
                       >
                         <span style={{ overflowWrap: 'anywhere' }}>
-                          {inv.email} · {inv.claimed ? 'has access' : 'link not used yet'}
+                          {inv.email} · {inviteStatus(inv)}
                         </span>
+                        <button
+                          type="button"
+                          aria-expanded={composing === inv.id}
+                          onClick={() => setComposing((c) => (c === inv.id ? null : inv.id))}
+                          style={rowBtnStyle}
+                        >
+                          {inv.emailedAt ? 'Email again' : 'Email invitation'}
+                        </button>
                         <button
                           type="button"
                           onClick={() => copyUrl(inv.url)}
@@ -522,6 +540,14 @@ export default function PrivatePagesConsole() {
                         >
                           Remove
                         </button>
+                        {composing === inv.id && (
+                          <InviteComposer
+                            page={page}
+                            invite={inv}
+                            onSent={refresh}
+                            onClose={() => setComposing(null)}
+                          />
+                        )}
                       </div>
                     ))}
                     <div style={{ display: 'flex', gap: space.xs, alignItems: 'center' }}>

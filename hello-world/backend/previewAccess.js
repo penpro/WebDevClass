@@ -28,7 +28,7 @@ const rateLimit = require('express-rate-limit');
 const pool = require('./db');
 const { requireAuth, SUPER_ADMIN_ROLES } = require('./auth');
 const { sendMail } = require('./mailer');
-const { renderReport } = require('./emailReport');
+const { renderReport, renderInvite } = require('./emailReport');
 const rateLimiterState = require('./rateLimiterState');
 
 const SITE_ORIGIN = process.env.SITE_ORIGIN || 'https://penumbra-tech.com';
@@ -69,6 +69,7 @@ function inviteToItem(row, slug) {
     id: row.id,
     email: row.email,
     claimed: !!row.user_id,
+    emailedAt: row.emailed_at || null,
     url: `${SITE_ORIGIN}/preview/${slug}/?invite=${row.token}`
   };
 }
@@ -89,6 +90,37 @@ async function addInvite(page, rawEmail) {
     [page.id, email]
   );
   return inviteToItem(rows[0], page.slug);
+}
+
+// Email an invite to the address it is for, or to `previewTo` as a look at it
+// first. Returns the invite as the console shows it.
+async function emailInvite(page, inviteId, message, previewTo) {
+  const fail = (status, text) => Object.assign(new Error(text), { status });
+  // Without SMTP, sendMail prints the message to the server log, and this one
+  // holds the secret link.
+  if (!process.env.SMTP_HOST) throw fail(503, 'Email is not set up on the server');
+  if (String(message || '').length > 2000) throw fail(400, 'Keep the message under 2,000 characters');
+  const [rows] = await pool.query(
+    'SELECT * FROM preview_invites WHERE id = ? AND page_id = ?',
+    [inviteId, page.id]
+  );
+  if (!rows[0]) throw fail(404, 'That invite is gone, refresh the page');
+  const item = inviteToItem(rows[0], page.slug);
+  try {
+    await sendMail({
+      to: previewTo || item.email,
+      subject: 'You’re invited',
+      ...renderInvite({ message, url: item.url, email: item.email, claimed: item.claimed })
+    });
+  } catch (error) {
+    console.error('[previews] invite email failed:', error.message);
+    throw fail(502, 'The email could not be sent');
+  }
+  if (!previewTo) {
+    item.emailedAt = new Date();
+    await pool.query('UPDATE preview_invites SET emailed_at = NOW() WHERE id = ?', [item.id]);
+  }
+  return item;
 }
 
 // Handle /preview/<slug>/?invite=<token>. Returns where to send the visitor:
@@ -306,5 +338,6 @@ module.exports = {
   canOpen,
   addInvite,
   inviteToItem,
+  emailInvite,
   openInvite
 };

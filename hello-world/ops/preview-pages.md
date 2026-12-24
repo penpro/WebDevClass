@@ -13,8 +13,9 @@ backend at `/preview/<slug>/`, stored on disk under `PREVIEW_ROOT`
 
 ## Inviting someone to a locked page
 
-Enter their email when uploading, or on the page's row afterwards, then **Copy
-invite link** and send it to them. The link takes them through sign-up or
+Enter their email when uploading, or on the page's row afterwards. A message
+box opens: write a note, **Send me a preview** if you like, then **Send**. Or
+use **Copy invite link** and send it yourself. The link takes them through sign-up or
 login and opens the page. Access needs both the link and an account with that
 email, because sign-up does not verify addresses. The same link keeps working
 as their way back in. **Remove** ends access immediately.
