@@ -105,6 +105,9 @@ const crashIngestLimiter = rateLimit({
 });
 app.use('/datarouter', crashIngestLimiter, datarouterRouter);
 
+// Long-form answers run past the default 100 KB. First parser wins, so this
+// has to come before the general one.
+app.use('/api/preview-responses', express.json({ limit: '512kb' }));
 app.use(express.json());
 
 // ---------------------------------------------------------------------------

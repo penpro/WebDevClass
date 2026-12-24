@@ -12,8 +12,9 @@
 //   GET     the caller's own submissions; a super_admin gets everyone's
 //   POST    save one submission: { payload: {...} }
 //   DELETE  /:id, the author only
-//   POST    /:id/email, the author only: { me, owner, text } emails `text`
-//           (the page's own rendering) to the author and/or the super_admins.
+//   POST    /:id/email, the author only: { me, owner, report } emails the
+//           page's report (see emailReport.js) to the author and/or the
+//           super_admins.
 //           Addresses always come from the users table, never the request.
 //   Everyone without access gets a 404, the same as a page that isn't there.
 //   Payloads are AES-256-GCM encrypted with PREVIEW_RESPONSES_KEY. This keeps
@@ -27,10 +28,12 @@ const rateLimit = require('express-rate-limit');
 const pool = require('./db');
 const { requireAuth, SUPER_ADMIN_ROLES } = require('./auth');
 const { sendMail } = require('./mailer');
+const { renderReport } = require('./emailReport');
 const rateLimiterState = require('./rateLimiterState');
 
 const SITE_ORIGIN = process.env.SITE_ORIGIN || 'https://penumbra-tech.com';
-const MAX_PAYLOAD = 90 * 1024; // express.json() stops at 100 KB
+// server.js parses this router's bodies with a 512 KB limit.
+const MAX_PAYLOAD = 400 * 1024;
 
 function normalizeEmail(value) {
   return String(value || '').trim().toLowerCase();
@@ -248,10 +251,8 @@ const emailLimiter = rateLimit({
 responsesRouter.post('/:slug/:id/email', emailLimiter, async (req, res) => {
   try {
     const { me, owner } = req.body || {};
-    const text = String((req.body && req.body.text) || '');
-    if (!text.trim() || Buffer.byteLength(text) > MAX_PAYLOAD) {
-      return res.status(400).json({ error: 'Nothing to email, or too long' });
-    }
+    const message = renderReport(req.body && req.body.report);
+    if (!message) return res.status(400).json({ error: 'Nothing to email' });
     // Without SMTP, sendMail prints the whole message to the server log.
     // These answers must never end up there.
     if (!process.env.SMTP_HOST) {
@@ -276,7 +277,7 @@ responsesRouter.post('/:slug/:id/email', emailLimiter, async (req, res) => {
 
     // One message each, so no one sees who else got a copy.
     for (const address of to) {
-      await sendMail({ to: address, subject: saved[0].title, text });
+      await sendMail({ to: address, subject: saved[0].title, ...message });
     }
     res.json({ sent: to.size });
   } catch (error) {

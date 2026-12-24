@@ -24,8 +24,8 @@ as their way back in. **Remove** ends access immediately.
 A page's own JavaScript can use `/api/preview-responses/<slug>`: `POST
 {payload}` saves, `GET` returns the caller's own submissions (everyone's for a
 `super_admin`), `DELETE /<id>` removes one of the caller's own, and `POST
-/<id>/email {me, owner, text}` emails it to the caller and/or the super_admins
-(from the `SMTP_*` account, so it also lands in that Sent folder). Set the
+/<id>/email {me, owner, report}` emails a formatted report to the caller and/or
+the super_admins (block types are in `backend/emailReport.js`; mail goes from the `SMTP_*` account, so it also lands in that Sent folder). Set the
 encryption key once, or saving is refused with a 503:
 
 ```bash
