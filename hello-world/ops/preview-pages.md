@@ -39,6 +39,27 @@ Keep a copy of the key off the server: without it the saved answers cannot be
 read, including from a backup. Use **Replace file** to update a page; deleting
 it also deletes its invites and answers.
 
+## Story Time
+
+The pink console under "Private pages". Paste a story, press **Create page**,
+send the link. The title is optional: a short first line is used if there is
+one. Italics and bold survive a paste from a document or a web page; typed,
+they are `*italic*` and `**bold**`, `# Heading` is a chapter title and `***` on
+its own line is a bow divider. Each story is an unlisted preview page at a
+random address, so anyone who has the link can read it.
+
+Tags are comma-separated and can be changed later with **Tags** on a story's
+row. The console also shows the link to one page listing every story, with a
+search box and tag buttons. Its address never changes. Story pages don't link
+to it, so passing one story on doesn't share the rest.
+
+The console's name, also printed on every story, comes from the server's
+`backend/.env` (this repo is public). Changing it affects stories made after.
+
+```bash
+STORY_TIME_NAME="Story Time"
+```
+
 ## One-time nginx change
 
 Two edits to the site's server block (`/etc/nginx/sites-available/hello-app`,

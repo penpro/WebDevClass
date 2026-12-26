@@ -251,8 +251,9 @@ function uploadKind(file) {
 
 adminRouter.get('/', requireSuperAdmin, async (req, res) => {
   try {
+    // Stories have their own console (stories.js).
     const [rows] = await pool.query(
-      'SELECT * FROM preview_pages ORDER BY created_at DESC'
+      "SELECT * FROM preview_pages WHERE kind NOT IN ('story', 'library') ORDER BY created_at DESC"
     );
     const [invites] = await pool.query(
       'SELECT * FROM preview_invites ORDER BY id'
@@ -585,12 +586,13 @@ htmlRouter.get('/preview/:slug', (req, res) => {
 });
 
 // The index (`/preview/<slug>/`) and every asset (`/preview/<slug>/rest`).
-async function serve(req, res) {
+async function serve(req, res, next) {
   try {
     const { slug } = req.params;
     const rest = req.params[0] || ''; // '' for the index route
     const page = await loadPage(slug);
     if (!page) return send404(res);
+    if (page.kind === 'library') return next(); // built per request in stories.js
 
     if (page.locked) {
       const user = await currentUser(req);
@@ -630,6 +632,16 @@ async function serve(req, res) {
 htmlRouter.get('/preview/:slug/', serve);
 htmlRouter.get('/preview/:slug/*', serve);
 
-module.exports = { adminRouter, htmlRouter, PREVIEW_ROOT };
+module.exports = {
+  adminRouter,
+  htmlRouter,
+  PREVIEW_ROOT,
+  // For stories.js, which publishes generated pages through this same store.
+  loadPage,
+  writeSingleHtml,
+  pageDir,
+  rowToItem,
+  logAdminAction
+};
 // Exported for unit tests (pure helpers; no side effects on their own).
 module.exports._test = { safeJoin, extractZip, slugify, getHtmlTitle, mimeFor };

@@ -55,6 +55,7 @@ const {
   adminRouter: previewAdminRouter,
   htmlRouter: previewHtmlRouter
 } = require('./previews');
+const { router: storiesAdminRouter, htmlRouter: storiesHtmlRouter } = require('./stories');
 const { responsesRouter: previewResponsesRouter } = require('./previewAccess');
 const {
   adminRouter: filesAdminRouter,
@@ -108,6 +109,7 @@ app.use('/datarouter', crashIngestLimiter, datarouterRouter);
 // Long-form answers run past the default 100 KB. First parser wins, so this
 // has to come before the general one.
 app.use('/api/preview-responses', express.json({ limit: '512kb' }));
+app.use('/api/admin/stories', express.json({ limit: '4mb' }));
 app.use(express.json());
 
 // ---------------------------------------------------------------------------
@@ -332,6 +334,8 @@ app.use('/api/admin/blog', adminLimiter, blogAdminRouter);
 // Private preview-pages console API — also specific-before-broad. Upload is
 // multipart (multer), handled inside the router; everything else is JSON.
 app.use('/api/admin/previews', adminLimiter, previewAdminRouter);
+// Story Time console API: pasted text in, unlisted preview page out.
+app.use('/api/admin/stories', adminLimiter, storiesAdminRouter);
 // Shared-files console API. Upload is multipart, streamed to disk.
 app.use('/api/admin/files', adminLimiter, filesAdminRouter);
 app.use('/api/admin', adminLimiter, adminRouter);
@@ -349,6 +353,8 @@ app.use(blogHtmlRouter);
 // per-request lock check. nginx proxies /preview here (see ops/nginx). Kept
 // after the blog HTML router; both match disjoint path prefixes.
 app.use(previewHtmlRouter);
+// The all-stories page, which the router above passes on.
+app.use(storiesHtmlRouter);
 // Shared file links: /files/<token>. nginx proxies /files/ here.
 app.use(filesPublicRouter);
 // Synthetic load-test endpoints. Header-gated; invisible to anyone who

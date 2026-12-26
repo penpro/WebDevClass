@@ -17,6 +17,7 @@ import HudLabel from '../components/HudLabel.jsx'
 import CornerBrackets from '../components/CornerBrackets.jsx'
 import BlogConsole from '../components/admin/BlogConsole.jsx'
 import PrivatePagesConsole from '../components/admin/PrivatePagesConsole.jsx'
+import StoryTimeConsole from '../components/admin/StoryTimeConsole.jsx'
 import FilesConsole from '../components/admin/FilesConsole.jsx'
 
 const ADMIN_ROLES = new Set(['admin', 'super_admin'])
@@ -401,6 +402,9 @@ export default function AdminPortal() {
 
           {/* Private preview-pages console, super_admin only */}
           {isSuperAdmin && <PrivatePagesConsole />}
+
+          {/* Story Time: paste a story, get an unlisted link. super_admin only */}
+          {isSuperAdmin && <StoryTimeConsole />}
 
           <SectionTitle>User search</SectionTitle>
 

@@ -1,0 +1,206 @@
+/* Deliberately its own world: pink gingham and bows, not the site theme. */
+.story-time {
+  position: relative;
+  margin: 72px 0 40px;
+  padding: 62px clamp(18px, 5vw, 44px) 32px;
+  color: #6b2347;
+  background-color: #ffe6f0;
+  background-image:
+    linear-gradient(90deg, rgba(255, 170, 205, 0.28) 50%, transparent 50%),
+    linear-gradient(rgba(255, 170, 205, 0.28) 50%, transparent 50%);
+  background-size: 36px 36px;
+  border: 3px solid #ff9ec7;
+  border-radius: 30px;
+  box-shadow: inset 0 0 0 7px #fff, inset 0 0 0 9px #ffc3dc;
+}
+.story-time__bow {
+  position: absolute;
+  top: -52px;
+  left: 50%;
+  width: 136px;
+  margin-left: -68px;
+}
+.story-time h2,
+.story-time h3 {
+  margin: 0;
+  color: #c42b70;
+  font-family: Pacifico, cursive;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-align: center;
+}
+.story-time h2 {
+  font-size: clamp(1.8rem, 6vw, 2.7rem);
+  line-height: 1.4;
+}
+.story-time h3 {
+  margin-top: 32px;
+  font-size: 1.4rem;
+}
+.story-time__sub {
+  margin: 2px 0 22px;
+  text-align: center;
+  font-style: italic;
+}
+.story-time label {
+  display: block;
+  margin-bottom: 14px;
+  font-weight: 600;
+}
+.story-time small {
+  color: #8d3d64;
+  font-weight: 400;
+}
+.story-time input,
+.story-time textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 6px;
+  padding: 12px 16px;
+  color: #5b2440;
+  background: #fffafc;
+  border: 2px solid #ffb1d1;
+  border-radius: 18px;
+  font: 1rem/1.6 Georgia, serif;
+}
+.story-time textarea {
+  resize: vertical;
+}
+.story-time ::placeholder {
+  color: #a5577c;
+  opacity: 1;
+}
+.story-time input:focus,
+.story-time textarea:focus,
+.story-time button:focus-visible,
+.story-time a:focus-visible {
+  outline: 3px solid #d63f82;
+  outline-offset: 2px;
+}
+.story-time__hint {
+  margin: 0 0 16px;
+  color: #8d3d64;
+  font-size: 0.9rem;
+}
+.story-time h3 + .story-time__hint {
+  margin-top: 8px;
+  text-align: center;
+}
+.story-time button,
+.story-time a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  color: #a3245f;
+  background: #fffafc;
+  border: 2px solid #ffb1d1;
+  border-radius: 999px;
+  font: 600 0.9rem/1 Inter, system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.story-time button:hover,
+.story-time a:hover {
+  background: #ffd9e8;
+}
+.story-time .story-time__create {
+  padding: 0 28px;
+  color: #fff;
+  background: #cf3479;
+  border-color: #cf3479;
+  font-size: 1rem;
+}
+.story-time .story-time__create:hover {
+  background: #b32564;
+}
+.story-time .story-time__create:disabled {
+  color: #7d4260;
+  background: #f7c4d9;
+  border-color: #f7c4d9;
+  cursor: default;
+}
+.story-time form .story-time__create {
+  display: flex;
+  min-width: 220px;
+  margin: 0 auto;
+}
+.story-time__error {
+  margin: 16px 0 0;
+  padding: 10px 16px;
+  color: #8f1238;
+  background: #fff;
+  border: 2px solid #d1315f;
+  border-radius: 16px;
+}
+.story-time__made {
+  margin-top: 22px;
+  padding: 18px;
+  text-align: center;
+  background: #fffafc;
+  border: 2px dashed #ff8fbd;
+  border-radius: 22px;
+  outline: none;
+}
+.story-time__made code {
+  display: block;
+  margin: 10px 0 14px;
+  color: #6b2347;
+  background: none;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.story-time__made .story-time__actions {
+  justify-content: center;
+}
+.story-time__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.story-time ul {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.story-time li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 12px 16px;
+  background: #fffafc;
+  border: 2px solid #ffc6dd;
+  border-radius: 20px;
+}
+.story-time__mini {
+  flex: none;
+  width: 38px;
+}
+.story-time__title {
+  display: flex;
+  flex: 1 1 180px;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.story-time__tags {
+  margin: -4px 0 20px;
+}
+.story-time__library {
+  margin-top: 12px;
+}
+.story-time__edit {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.story-time__edit input {
+  flex: 1 1 200px;
+  width: auto;
+  margin: 0;
+}
