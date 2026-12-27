@@ -611,6 +611,9 @@ async function serve(req, res, next) {
       if (!(await canOpen(page, user))) return send404(res);
     }
 
+    // Story pages get their view-tracking script added on the way out.
+    if (page.kind === 'story' && rest === '') return next();
+
     const relative = rest === '' ? page.entry || 'index.html' : rest;
     const abs = safeJoin(pageDir(slug), relative);
     if (!abs) return send404(res);

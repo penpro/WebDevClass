@@ -204,3 +204,7 @@
   width: auto;
   margin: 0;
 }
+.story-time .story-time__viewed {
+  color: #a3245f;
+  font-weight: 600;
+}

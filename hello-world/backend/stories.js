@@ -17,10 +17,12 @@
 
 const crypto = require('crypto');
 const fs = require('fs');
+const path = require('path');
 const express = require('express');
 
 const pool = require('./db');
 const { requireSuperAdmin } = require('./auth');
+const { currentUser, isOwner } = require('./previewAccess');
 const { writeSingleHtml, pageDir, loadPage, rowToItem, logAdminAction } = require('./previews');
 
 const router = express.Router();
@@ -43,7 +45,11 @@ const escapeHtml = (s) =>
 
 const randomSlug = (prefix) => `${prefix}-${crypto.randomBytes(8).toString('hex')}`;
 const splitTags = (stored) => (stored ? stored.split(',') : []);
-const storyToItem = (row) => ({ ...rowToItem(row), tags: splitTags(row.tags) });
+const storyToItem = (row) => ({
+  ...rowToItem(row),
+  tags: splitTags(row.tags),
+  viewed_at: row.viewed_at
+});
 
 // "#Bedtime,  Soft , bedtime" -> ['bedtime', 'soft']
 function cleanTags(input) {
@@ -328,9 +334,45 @@ async function libraryPage() {
   return rowToItem(rows[0]);
 }
 
+// A view is reported by the page itself once it has been on screen for a few
+// seconds. Counting requests would count the link preview a messaging app
+// fetches as the link is sent, and would miss a page opened from cache. The
+// script is added when serving, so it covers stories made before it existed.
+const VIEW_JS = `<script>
+(()=>{let t;const go=()=>{clearTimeout(t);if(document.visibilityState==='visible')t=setTimeout(()=>navigator.sendBeacon('viewed'),3000)};
+addEventListener('visibilitychange',go);addEventListener('pageshow',go)})();
+</script>`;
+const PREVIEW_BOT = /bot|crawl|spider|facebookexternalhit|whatsapp|preview|headless/i;
+
+async function sendStory(page, res) {
+  const html = await fs.promises.readFile(path.join(pageDir(page.slug), 'index.html'), 'utf8');
+  res
+    .set('X-Robots-Tag', 'noindex, nofollow')
+    .set('Cache-Control', 'private, max-age=60')
+    .type('html')
+    .send(html.replace(/<\/body>\s*<\/html>\s*$/, () => `${VIEW_JS}\n</body>\n</html>\n`));
+}
+
+// Always 204, so it says nothing about whether the address exists.
+htmlRouter.post('/preview/:slug/viewed', async (req, res) => {
+  res.status(204).end();
+  try {
+    if (PREVIEW_BOT.test(req.get('user-agent') || '')) return;
+    if (isOwner(await currentUser(req))) return; // checking it first isn't a reading
+    await pool.query(
+      `UPDATE preview_pages SET viewed_at = CURRENT_TIMESTAMP, updated_at = updated_at
+        WHERE slug = ? AND kind = 'story'`,
+      [req.params.slug]
+    );
+  } catch (err) {
+    console.error('[stories] view not recorded:', err);
+  }
+});
+
 htmlRouter.get('/preview/:slug/', async (req, res, next) => {
   try {
     const page = await loadPage(req.params.slug);
+    if (page && page.kind === 'story') return await sendStory(page, res);
     if (!page || page.kind !== 'library') return next();
     res
       .set('X-Robots-Tag', 'noindex, nofollow')
@@ -338,7 +380,7 @@ htmlRouter.get('/preview/:slug/', async (req, res, next) => {
       .type('html')
       .send(renderLibrary(await loadStories()));
   } catch (err) {
-    console.error('[stories] library failed:', err);
+    console.error('[stories] serve failed:', err);
     res.status(500).type('text').send('stories unavailable');
   }
 });

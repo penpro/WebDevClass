@@ -333,6 +333,7 @@ responsesRouter.delete('/:slug/:id', async (req, res) => {
 });
 
 module.exports = {
+  isOwner,
   responsesRouter,
   currentUser,
   canOpen,

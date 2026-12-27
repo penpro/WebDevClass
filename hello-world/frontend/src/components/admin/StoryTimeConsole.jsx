@@ -46,6 +46,17 @@ const addTag = (list, tag) => {
   return have.includes(tag) ? list : [...have, tag].join(', ');
 };
 
+// "today at 9:14 PM", "yesterday at …", otherwise the date and time.
+function formatViewed(d) {
+  const then = new Date(d);
+  const time = then.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const day = new Date();
+  if (then.toDateString() === day.toDateString()) return `today at ${time}`;
+  day.setDate(day.getDate() - 1);
+  if (then.toDateString() === day.toDateString()) return `yesterday at ${time}`;
+  return `${formatDate(d)} at ${time}`;
+}
+
 export default function StoryTimeConsole() {
   const [name, setName] = useState('');
   const [stories, setStories] = useState(null);
@@ -73,6 +84,9 @@ export default function StoryTimeConsole() {
 
   useEffect(() => {
     refresh();
+    // Coming back to this tab shows any new views.
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
   }, []);
 
   useEffect(() => {
@@ -254,6 +268,11 @@ export default function StoryTimeConsole() {
               <div className="story-time__title">
                 <span>{story.title}</span>
                 <small>{[formatDate(story.created_at), ...story.tags].join(' ♥ ')}</small>
+                <small className="story-time__viewed">
+                  {story.viewed_at
+                    ? `Last viewed ${formatViewed(story.viewed_at)}`
+                    : 'Not viewed yet'}
+                </small>
               </div>
               <div className="story-time__actions">
                 <button type="button" onClick={() => copy(story)}>

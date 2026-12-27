@@ -53,6 +53,10 @@ row. The console also shows the link to one page listing every story, with a
 search box and tag buttons. Its address never changes. Story pages don't link
 to it, so passing one story on doesn't share the rest.
 
+Each row shows when the story was last viewed. A view counts once the page has
+been on screen for three seconds. Yours don't count while you're logged in to
+the site in that browser, and neither do link previews in messaging apps.
+
 The console's name, also printed on every story, comes from the server's
 `backend/.env` (this repo is public). Changing it affects stories made after.
 
