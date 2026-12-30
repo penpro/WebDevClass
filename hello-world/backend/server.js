@@ -57,6 +57,7 @@ const {
 } = require('./previews');
 const { router: storiesAdminRouter, htmlRouter: storiesHtmlRouter } = require('./stories');
 const { responsesRouter: previewResponsesRouter } = require('./previewAccess');
+const { router: toolboxRouter, pages: toolboxPages } = require('./toolbox');
 const {
   adminRouter: filesAdminRouter,
   publicRouter: filesPublicRouter
@@ -109,6 +110,7 @@ app.use('/datarouter', crashIngestLimiter, datarouterRouter);
 // Long-form answers run past the default 100 KB. First parser wins, so this
 // has to come before the general one.
 app.use('/api/preview-responses', express.json({ limit: '512kb' }));
+app.use('/api/toolbox/answers', express.json({ limit: '512kb' }));
 app.use('/api/admin/stories', express.json({ limit: '4mb' }));
 app.use(express.json());
 
@@ -341,6 +343,10 @@ app.use('/api/admin/files', adminLimiter, filesAdminRouter);
 app.use('/api/admin', adminLimiter, adminRouter);
 // Answers saved from account-locked preview pages.
 app.use('/api/preview-responses', previewResponsesRouter);
+// The relationship toolbox: its API, and its pages at /toolbox/ (nginx
+// proxies /toolbox/ here).
+app.use('/api/toolbox', toolboxRouter);
+app.use(toolboxPages);
 // Blog public read API (list, single post, share-card PNG).
 app.use('/api/blog', blogPublicRouter);
 // Blog HTML pages + dynamic sitemap/llms-full. nginx proxies /blog,

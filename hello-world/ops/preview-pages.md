@@ -39,6 +39,11 @@ Keep a copy of the key off the server: without it the saved answers cannot be
 read, including from a backup. Use **Replace file** to update a page; deleting
 it also deletes its invites and answers.
 
+The operator's own answers stay private until `PUT /<id>/shared` marks them
+shared. Then anyone invited to that page who has sent the same form can read
+them, which is how a page can compare two people. Emailing with `with: <id>`
+sends one report to both of them.
+
 ## Story Time
 
 The pink console under "Private pages". Paste a story, press **Create page**,

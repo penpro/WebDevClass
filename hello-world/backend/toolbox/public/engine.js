@@ -1,0 +1,253 @@
+// engine.js: what every questionnaire shares, in the browser and in Node.
+//
+// A tool is plain data plus two functions (see tools/*.js):
+//   { id, name, SCALE, FORMS, TAGS, LINE, ICON, guesses, attention(form, A),
+//     buildReport(form, A, previous, date), crossAlerts(A, B, nameA, nameB)? }
+// A section marked `apart` (trauma history) is never compared or emailed.
+// Reports are lists of plain-data blocks. app.js draws them on the page and
+// ../../emailReport.js draws the same blocks as an email.
+//
+// Answers, by question kind:
+//   s     { v: 0-4 }                one   { picks: [option] }
+//   s2    { a: 0-4, b: 0-4 }        many  { picks: [option, ...] }
+//   t     { text }                  any   { note, flag, first-v/a/b }
+// The two sides of an s2 question are complementary: one person's side a
+// (receiving) answers to the other person's side b (giving).
+
+(function (root, make) {
+  if (typeof module === 'object' && module.exports) module.exports = make();
+  else root.ToolboxEngine = make();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const MAX_TEXT = 1500;
+  const MAX_FIRST = 300;
+
+  const mean = (list) => list.reduce((x, y) => x + y, 0) / list.length;
+  const clip = (text) => (text && text.length > 300 ? text.slice(0, 300) + '… (the rest is with the answer)' : text);
+  const scales = (a) => ['v', 'a', 'b'].map((f) => a && a[f]).filter(Number.isInteger);
+  const when = (d) => new Date(d).toLocaleDateString('en-US', { dateStyle: 'long' });
+
+  function questionsOf(FORMS, form) {
+    return FORMS[form].sections.flatMap((sec) => {
+      let sides = null;
+      return sec.items.flatMap((it) => {
+        if (it.heading) { sides = it.sides; return []; }
+        return [{ ...it, sides, section: sec.title, keepDefault: !!sec.keep, apart: !!sec.apart }];
+      });
+    });
+  }
+
+  function answered(a) {
+    if (!a) return false;
+    return scales(a).length > 0 || (Array.isArray(a.picks) && a.picks.length > 0) ||
+      !!(a.text && a.text.trim()) || !!(a.note && a.note.trim()) || !!a.flag;
+  }
+
+  function describe(SCALE, q, a) {
+    const lines = [];
+    const scale = (field, label) => {
+      if (!SCALE[a[field]]) return;
+      lines.push({ tone: a[field], text: (label ? label + ': ' : '') + SCALE[a[field]][0] + (a['first-' + field] ? '. First: ' + a['first-' + field] : '') });
+    };
+    if (q.kind === 's') scale('v');
+    if (q.kind === 's2') { const x = q.sides || ['Done to me', 'Done by me']; scale('a', x[0]); scale('b', x[1]); }
+    if (Array.isArray(a.picks) && a.picks.length) lines.push({ text: a.picks.join(', ') });
+    if (a.text) lines.push({ text: a.text });
+    return lines;
+  }
+
+  // Rebuild submitted answers from the tool's own questions. Anything the tool
+  // doesn't ask for is dropped, so stored answers always have a known shape.
+  function clean(tool, form, raw) {
+    const out = {};
+    const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+    for (const q of questionsOf(tool.FORMS, form)) {
+      const a = raw && Object.prototype.hasOwnProperty.call(raw, q.id) ? raw[q.id] : null;
+      if (!a || typeof a !== 'object') continue;
+      const kept = {};
+      for (const f of q.kind === 's' ? ['v'] : q.kind === 's2' ? ['a', 'b'] : []) {
+        if (!Number.isInteger(a[f]) || !tool.SCALE[a[f]]) continue;
+        kept[f] = a[f];
+        const first = text(a['first-' + f], MAX_FIRST).trim();
+        if (a[f] === 2 && first) kept['first-' + f] = first;
+      }
+      if (q.opts && Array.isArray(a.picks)) {
+        const picks = q.opts.filter((o) => a.picks.includes(o));
+        if (picks.length) kept.picks = q.kind === 'one' ? picks.slice(0, 1) : picks;
+      }
+      if (q.kind === 't' && text(a.text, MAX_TEXT).trim()) kept.text = text(a.text, MAX_TEXT);
+      if (text(a.note, MAX_TEXT).trim()) kept.note = text(a.note, MAX_TEXT);
+      if (a.flag === true) kept.flag = true;
+      if (answered(kept)) out[q.id] = kept;
+    }
+    return out;
+  }
+
+  // Answers as they may go in an email: without the sections marked `apart`.
+  function emailable(FORMS, form, A) {
+    const apart = new Set(questionsOf(FORMS, form).filter((q) => q.apart).map((q) => q.id));
+    return Object.fromEntries(Object.entries(A).filter(([id]) => !apart.has(id)));
+  }
+
+  /* ---------------------------------------------------------------- compare */
+
+  // How a side reads after a person's name: "Sam giving, Alex receiving".
+  const SIDE = {
+    'Done to me': 'receiving', 'Done by me': 'giving', 'From you': 'receiving', 'From me': 'giving',
+    'Said to me': 'hearing it', 'Said by me': 'saying it',
+    'Me leading': 'leading', 'Me yielding': 'yielding', 'Me resisting': 'resisting', 'Me overpowering': 'overpowering',
+    'Me holding it': 'holding it', 'Me under it': 'under it', 'Doing the caring': 'caring'
+  };
+  const side = (q, i) => { const x = (q.sides || ['Done to me', 'Done by me'])[i]; return SIDE[x] || x.toLowerCase(); };
+
+  // Where two answers on the five-point scale stand to each other.
+  //   yes      both willing or keen        no     both a no: that's agreement too
+  //   reach    nobody said no, but someone needs something first
+  //   apart    one yes, one no             loose  one "not yet", one no
+  function standing(x, y) {
+    const lo = Math.min(x, y), hi = Math.max(x, y);
+    if (lo >= 3) return 'yes';
+    if (hi <= 1) return 'no';
+    if (lo === 2) return 'reach';
+    return hi >= 3 ? 'apart' : 'loose';
+  }
+  const LINED_UP = new Set(['yes', 'no']);
+
+  // Every point where both people answered the same thing.
+  function pairsOf(tool, form, A, B) {
+    const pairs = [];
+    const add = (q, x, y, fx, fy, sx, sy) => {
+      if (!Number.isInteger(x[fx]) || !Number.isInteger(y[fy])) return;
+      pairs.push({ q, x: x[fx], y: y[fy], xFirst: x['first-' + fx], yFirst: y['first-' + fy], xSide: sx, ySide: sy, is: standing(x[fx], y[fy]) });
+    };
+    for (const q of questionsOf(tool.FORMS, form)) {
+      const a = A[q.id], b = B[q.id];
+      if (!a || !b) continue;
+      if (q.kind === 's') add(q, a, b, 'v', 'v');
+      if (q.kind === 's2') {
+        add(q, a, b, 'a', 'b', side(q, 0), side(q, 1));
+        add(q, a, b, 'b', 'a', side(q, 1), side(q, 0));
+      }
+    }
+    return pairs;
+  }
+
+  // Two people's answers to one form, as a report. `brief` leaves out written
+  // answers, for email.
+  function compare(tool, form, one, two, opts) {
+    const { date = new Date(), brief = false } = opts || {};
+    const [A, B] = [one, two].map((p) => (brief ? emailable(tool.FORMS, form, p.answers) : p.answers));
+    const n1 = one.name, n2 = two.name === one.name ? two.name + ' (2)' : two.name;
+    const every = questionsOf(tool.FORMS, form);
+    const qs = every.filter((q) => !q.apart);
+    const pairs = pairsOf(tool, form, A, B);
+    const of = (is) => pairs.filter((p) => p.is === is);
+    const blocks = [];
+    const heading = (text, sub) => blocks.push({ type: 'heading', text, sub });
+    const rows = (title, sub, items) => { if (items.length) { heading(title, sub); blocks.push({ type: 'rows', items }); } };
+    const both = (q) => A[q.id] && B[q.id];
+    const guessed = new Set((tool.guesses || []).flat());
+
+    const past = [[n1, one], [n2, two]].filter(([, p]) => every.some((q) => q.apart && answered(p.answers[q.id]))).map(([n]) => n);
+    const lined = pairs.filter((p) => LINED_UP.has(p.is)).length;
+    blocks.push({
+      type: 'hero', icon: tool.ICON, line: past.length ? null : tool.LINE, level: null,
+      kicker: tool.FORMS[form].name + ', ' + n1 + ' and ' + n2 + ', ' + when(date),
+      title: pairs.length ? 'You line up on ' + lined + ' of ' + pairs.length : 'Side by side',
+      text: pairs.length ? 'Counting a shared no as much as a shared yes.' : 'No five-point questions were answered by both of you.'
+    });
+
+    const alerts = [];
+    for (const [who, X] of [[n1, A], [n2, B]]) {
+      for (const q of every) if (X[q.id] && X[q.id].flag) alerts.push({ level: 'high', title: who + ' wants to talk about: ' + q.q, text: clip(X[q.id].note) || 'Flagged by hand.' });
+      for (const a of tool.attention(form, X)) if (a.level === 'high' && !a.flag) alerts.push({ level: 'high', title: who + ': ' + a.title, text: a.text });
+    }
+    if (tool.crossAlerts) alerts.push(...tool.crossAlerts(A, B, n1, n2), ...tool.crossAlerts(B, A, n2, n1));
+    if (alerts.length) {
+      heading('Start here', 'Flags from either of you, and answers that need a conversation before anything else.');
+      blocks.push({ type: 'alerts', items: alerts });
+    }
+
+    if (pairs.length) {
+      heading('The overall picture', 'Only what you both answered is compared. A gap doesn’t mean anything by itself.');
+      blocks.push({ type: 'stack', items: [
+        ['Both yes', 'yes', 4], ['Within reach', 'reach', 3], ['Unsettled', 'loose', 2], ['Both no', 'no', 1], ['One yes, one no', 'apart', 'a']
+      ].map(([label, is, tone]) => ({ label, tone, count: of(is).length })) });
+    }
+
+    const themes = Object.entries(tool.TAGS).map(([, tag]) => {
+      const ids = new Set(tag.ids.split(' '));
+      const mine = pairs.filter((p) => ids.has(p.q.id));
+      if (mine.length < 3) return null;
+      const good = mine.filter((p) => LINED_UP.has(p.is)).length;
+      const apart = mine.filter((p) => p.is === 'apart').length;
+      const value = good / mine.length;
+      return { icon: tag.icon || '•', label: tag.name, value, big: good + '/' + mine.length, tone: Math.min(4, Math.floor(value * 5)), caption: apart ? apart + ' apart' : '', a: mean(mine.map((p) => p.x)) / 4, b: mean(mine.map((p) => p.y)) / 4 };
+    }).filter(Boolean).sort((x, y) => y.value - x.value);
+    if (themes.length > 1) {
+      heading('Where you line up, by theme', 'How many answers match, yes or no. The strongest themes come first.');
+      blocks.push({ type: 'meters', items: themes.map(({ icon, label, value, big, tone, caption }) => ({ icon, label, value, big, tone, caption })) });
+      heading('How keen each of you is', 'Average answer by theme. Two long bars is shared appetite, and two short ones is shared distance.');
+      blocks.push({ type: 'pairs', legend: [n1, n2], items: themes.map(({ icon, label, a, b }) => ({ icon, label, a, b })) });
+    }
+
+    // One chip per question, saying which way round when it matters.
+    const chips = (title, sub, is, tone) => {
+      const byId = new Map();
+      of(is).forEach((p) => byId.set(p.q.id, [...(byId.get(p.q.id) || []), p]));
+      const items = [...byId.values()].map((ps) => ps[0].q.q + (!ps[0].xSide ? '' : ps.length === 2 ? ' (both ways)' : ' (' + n1 + ' ' + ps[0].xSide + ', ' + n2 + ' ' + ps[0].ySide + ')'));
+      if (!items.length) return;
+      heading(title, sub);
+      for (let i = 0; i < items.length; i += 60) blocks.push({ type: 'chips', tone, items: items.slice(i, i + 60) });
+    };
+    const versus = (list) => list.map((p) => ({
+      q: p.q.q, tags: [],
+      lines: [[n1, p.x, p.xSide, p.xFirst], [n2, p.y, p.ySide, p.yFirst]].map(([who, v, s, first]) => ({
+        tone: v, text: who + (s ? ', ' + s : '') + ': ' + tool.SCALE[v][0] + (first ? '. First: ' + first : '')
+      }))
+    }));
+    const widest = (list) => list.slice().sort((p, q) => Math.abs(q.x - q.y) - Math.abs(p.x - p.y));
+
+    chips('Yes, both of you', 'One of you wants it and the other is glad to, or you both do.', 'yes', 4);
+    rows('Within reach', 'Nobody said no. Someone needs something to happen first.', versus(of('reach')));
+    rows('Where you’re apart', 'One yes and one no, widest first. The no is the answer. This isn’t a list to work through.', versus(widest(of('apart'))));
+    rows('Unsettled', 'One “not yet” and one no. Go by the no for now.', versus(of('loose')));
+    chips('No, both of you', 'Agreement too. Off the list, with nothing to negotiate.', 'no', 1);
+
+    // What one says about themselves, against what the other guessed.
+    const guesses = [];
+    for (const [self, other] of tool.guesses || []) {
+      const q = qs.find((x) => x.id === self);
+      for (const [who, X, them, Y] of [[n1, A, n2, B], [n2, B, n1, A]]) {
+        const said = q && X[self] && (X[self].picks || [])[0], guess = q && Y[other] && (Y[other].picks || [])[0];
+        if (said && guess) guesses.push({ q: q.q + ' (' + who + ')', tags: [], lines: [{ text: who + ' says: ' + said }, { text: them + ' guessed: ' + guess + (said === guess ? ' ✓' : '') }] });
+      }
+    }
+    rows('How well you read each other', null, guesses);
+
+    const ones = qs.filter((q) => q.kind === 'one' && both(q) && !guessed.has(q.id) && (A[q.id].picks || [])[0] && (B[q.id].picks || [])[0]);
+    const same = ones.filter((q) => A[q.id].picks[0] === B[q.id].picks[0]);
+    rows('Same answer', null, same.map((q) => ({ q: q.q, tags: [], lines: [{ text: A[q.id].picks[0] }] })));
+    rows('Different answers', 'Different isn’t wrong. These need a decision, or just to be known.', ones.filter((q) => !same.includes(q)).map((q) => ({
+      q: q.q, tags: [], lines: [{ text: n1 + ': ' + A[q.id].picks[0] }, { text: n2 + ': ' + B[q.id].picks[0] }]
+    })));
+    rows('What each of you picked', null, qs.filter((q) => q.kind === 'many' && both(q) && (A[q.id].picks || []).length && (B[q.id].picks || []).length).map((q) => {
+      const a = A[q.id].picks, b = B[q.id].picks;
+      return { q: q.q, tags: [], lines: [['Both', a.filter((x) => b.includes(x))], ['Only ' + n1, a.filter((x) => !b.includes(x))], ['Only ' + n2, b.filter((x) => !a.includes(x))]].filter(([, l]) => l.length).map(([k, l]) => ({ text: k + ': ' + l.join(', ') })) };
+    }));
+
+    const words = qs.filter((q) => q.kind === 't' && both(q) && (A[q.id].text || '').trim() && (B[q.id].text || '').trim());
+    if (words.length && brief) { heading('In your own words'); blocks.push({ type: 'text', text: 'You both wrote answers to ' + words.length + ' question' + (words.length > 1 ? 's' : '') + '. Those stay on the site.' }); }
+    if (!brief) rows('In your own words', null, words.map((q) => ({ q: q.q, tags: [], lines: [{ text: n1 + ': ' + A[q.id].text }, { text: n2 + ': ' + B[q.id].text }] })));
+
+    if (past.length) {
+      heading('Not compared');
+      blocks.push({ type: 'text', text: past.join(' and ') + ' shared something about the past. It isn’t matched or scored. ' + (brief ? 'It stays on the site, along with anything it raises.' : 'Read it on its own, in their answers.') });
+    }
+    blocks.push({ type: 'closing', text: 'A match is somewhere to start talking. It isn’t consent to a particular night, and either of you can change any answer.' });
+    return { title: tool.name, preheader: 'Your answers, side by side.', blocks };
+  }
+
+  return { mean, clip, scales, when, questionsOf, answered, describe, clean, emailable, standing, pairsOf, compare };
+});

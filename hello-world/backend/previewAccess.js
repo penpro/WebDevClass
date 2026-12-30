@@ -9,12 +9,16 @@
 //   After the claim, access follows the account id, not the email.
 //
 // RESPONSES — /api/preview-responses/:slug
-//   GET     the caller's own submissions; a super_admin gets everyone's
-//   POST    save one submission: { payload: {...} }
+//   GET     the caller's own submissions; a super_admin gets everyone's.
+//           Someone who has sent a form also gets the super_admin's answers
+//           to that same form, once those are marked shared.
+//   POST    save one submission: { payload: {...}, shared }
+//   PUT     /:id/shared, a super_admin's own answers only: { shared }
 //   DELETE  /:id, the author only
-//   POST    /:id/email, the author only: { me, owner, report } emails the
-//           page's report (see emailReport.js) to the author and/or the
-//           super_admins.
+//   POST    /:id/email, the author only: { me, owner, with, report } emails the
+//           page's report (see emailReport.js) to the author, the
+//           super_admins, and/or the author of response `with`, when these
+//           two people can already read each other's answers.
 //           Addresses always come from the users table, never the request.
 //   Everyone without access gets a 404, the same as a page that isn't there.
 //   Payloads are AES-256-GCM encrypted with PREVIEW_RESPONSES_KEY. This keeps
@@ -214,18 +218,19 @@ responsesRouter.get('/:slug', async (req, res) => {
     const owner = isOwner(req.viewer);
     const key = loadKey();
     const [rows] = await pool.query(
-      `SELECT r.id, r.user_id, r.payload, r.created_at, u.email
+      `SELECT r.id, r.user_id, r.payload, r.shared, r.created_at, u.email
          FROM preview_responses r JOIN users u ON u.id = r.user_id
-        WHERE r.page_id = ? ${owner ? '' : 'AND r.user_id = ?'}
+        WHERE r.page_id = ? ${owner ? '' : 'AND (r.user_id = ? OR (r.shared = 1 AND u.role IN (?)))'}
         ORDER BY r.id DESC`,
-      owner ? [req.page.id] : [req.page.id, req.viewer.id]
+      owner ? [req.page.id] : [req.page.id, req.viewer.id, [...SUPER_ADMIN_ROLES]]
     );
-    const responses = rows.map((row) => {
+    const all = rows.map((row) => {
       const item = {
         id: row.id,
         mine: row.user_id === req.viewer.id,
-        email: row.email,
+        email: owner || row.user_id === req.viewer.id ? row.email : null,
         createdAt: row.created_at,
+        shared: !!row.shared,
         payload: null
       };
       try {
@@ -238,6 +243,11 @@ responsesRouter.get('/:slug', async (req, res) => {
       }
       return item;
     });
+    // Theirs open only against a form you've sent yourself.
+    const sent = new Set(all.filter((r) => r.mine && r.payload).map((r) => r.payload.form));
+    const responses = owner
+      ? all
+      : all.filter((r) => r.mine || (r.payload && sent.has(r.payload.form)));
     res.json({ viewer: { id: req.viewer.id, owner }, responses });
   } catch (error) {
     console.error('[preview-responses] list failed:', error);
@@ -247,7 +257,7 @@ responsesRouter.get('/:slug', async (req, res) => {
 
 responsesRouter.post('/:slug', async (req, res) => {
   try {
-    const { payload } = req.body || {};
+    const { payload, shared } = req.body || {};
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       return res.status(400).json({ error: 'Nothing to save' });
     }
@@ -261,8 +271,13 @@ responsesRouter.post('/:slug', async (req, res) => {
       return res.status(503).json({ error: 'Saving is not set up on the server yet' });
     }
     const [result] = await pool.query(
-      'INSERT INTO preview_responses (page_id, user_id, payload) VALUES (?, ?, ?)',
-      [req.page.id, req.viewer.id, encrypt(key, text, req.page.id, req.viewer.id)]
+      'INSERT INTO preview_responses (page_id, user_id, payload, shared) VALUES (?, ?, ?, ?)',
+      [
+        req.page.id,
+        req.viewer.id,
+        encrypt(key, text, req.page.id, req.viewer.id),
+        isOwner(req.viewer) && shared === true ? 1 : 0
+      ]
     );
     res.status(201).json({ id: result.insertId });
   } catch (error) {
@@ -270,6 +285,36 @@ responsesRouter.post('/:slug', async (req, res) => {
     res.status(500).json({ error: 'Failed to save' });
   }
 });
+
+responsesRouter.put('/:slug/:id/shared', async (req, res) => {
+  try {
+    if (!isOwner(req.viewer)) return res.status(404).json({ error: 'Not found' });
+    const [result] = await pool.query(
+      'UPDATE preview_responses SET shared = ? WHERE id = ? AND page_id = ? AND user_id = ?',
+      [req.body && req.body.shared === true ? 1 : 0, req.params.id, req.page.id, req.viewer.id]
+    );
+    if (!result.affectedRows) return res.status(404).json({ error: 'Not found' });
+    res.json({ ok: true });
+  } catch (error) {
+    console.error('[preview-responses] share failed:', error.message);
+    res.status(500).json({ error: 'Failed to change sharing' });
+  }
+});
+
+// The address of whoever wrote response `otherId`, if they and `saved`'s
+// author are the super_admin and an invited person who can read each other's
+// answers. Otherwise null.
+async function counterpartEmail(page, saved, viewer, otherId) {
+  const [rows] = await pool.query(
+    `SELECT r.shared, u.id, u.email, u.role FROM preview_responses r JOIN users u ON u.id = r.user_id
+      WHERE r.id = ? AND r.page_id = ?`,
+    [otherId, page.id]
+  );
+  const other = rows[0];
+  if (!other || other.id === viewer.id || isOwner(other) === isOwner(viewer)) return null;
+  const open = isOwner(viewer) ? saved.shared : other.shared;
+  return open && (await canOpen(page, other)) ? normalizeEmail(other.email) : null;
+}
 
 const emailLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
@@ -291,7 +336,7 @@ responsesRouter.post('/:slug/:id/email', emailLimiter, async (req, res) => {
       return res.status(503).json({ error: 'Email is not set up on the server' });
     }
     const [saved] = await pool.query(
-      `SELECT p.title FROM preview_responses r JOIN preview_pages p ON p.id = r.page_id
+      `SELECT p.title, r.shared FROM preview_responses r JOIN preview_pages p ON p.id = r.page_id
         WHERE r.id = ? AND r.page_id = ? AND r.user_id = ?`,
       [req.params.id, req.page.id, req.viewer.id]
     );
@@ -304,6 +349,11 @@ responsesRouter.post('/:slug/:id/email', emailLimiter, async (req, res) => {
         [...SUPER_ADMIN_ROLES]
       ]);
       owners.forEach((row) => to.add(normalizeEmail(row.email)));
+    }
+    if (req.body.with) {
+      const other = await counterpartEmail(req.page, saved[0], req.viewer, req.body.with);
+      if (!other) return res.status(403).json({ error: 'You can’t both see these answers yet' });
+      to.add(other);
     }
     if (!to.size) return res.status(400).json({ error: 'Nobody to email' });
 
@@ -333,6 +383,9 @@ responsesRouter.delete('/:slug/:id', async (req, res) => {
 });
 
 module.exports = {
+  loadKey,
+  encrypt,
+  decrypt,
   isOwner,
   responsesRouter,
   currentUser,
