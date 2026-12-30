@@ -112,7 +112,12 @@
     if (lo === 2) return 'reach';
     return hi >= 3 ? 'apart' : 'loose';
   }
-  const LINED_UP = new Set(['yes', 'no']);
+
+  // How well two answers match: 1 for the same answer, a quarter less for each
+  // step apart, 0 for opposite ends. A shared no matches like a shared yes.
+  const match = (x, y) => 1 - Math.abs(x - y) / 4;
+  // Never rounds a near miss up to 100%, or a trace of a match down to 0%.
+  const percent = (m) => (m === 0 || m === 1 ? m * 100 : Math.min(99, Math.max(1, Math.round(m * 100)))) + '%';
 
   // Every point where both people answered the same thing.
   function pairsOf(tool, form, A, B) {
@@ -133,17 +138,24 @@
     return pairs;
   }
 
-  // The same points, one entry per question. A question that lines up one way
-  // round and not the other counts by the way that doesn't.
+  // The same points, one entry per question, worst match first. A question asked
+  // both ways round scores the average of the two.
   const WORST = ['apart', 'loose', 'reach', 'yes', 'no'];
   function byQuestion(pairs) {
     const map = new Map();
     for (const p of pairs) map.set(p.q.id, [...(map.get(p.q.id) || []), p]);
-    return [...map.values()].map((ps) => ({ q: ps[0].q, ps, is: WORST.find((is) => ps.some((p) => p.is === is)) }));
+    return [...map.values()].map((ps) => ({
+      q: ps[0].q, ps, is: WORST.find((is) => ps.some((p) => p.is === is)), match: mean(ps.map((p) => match(p.x, p.y)))
+    })).sort((p, q) => p.match - q.match || WORST.indexOf(p.is) - WORST.indexOf(q.is));
   }
+  const TIERS = [
+    { name: 'Opposite ends', from: 0, tone: 'a' }, { name: 'Far apart', from: 0.25, tone: 1 },
+    { name: 'Halfway', from: 0.5, tone: 2 }, { name: 'Close', from: 0.75, tone: 3 }, { name: 'Same answer', from: 1, tone: 4 }
+  ];
+  const tierOf = (m) => TIERS.filter((t) => m >= t.from).pop();
 
-  // Two people's answers to one form, as a report. Each question appears once. `brief` leaves out written
-  // answers, for email.
+  // Two people's answers to one form, as a report. Each question appears once.
+  // `brief` leaves out written answers, for email.
   function compare(tool, form, one, two, opts) {
     const { date = new Date(), brief = false } = opts || {};
     const [A, B] = [one, two].map((p) => (brief ? emailable(tool.FORMS, form, p.answers) : p.answers));
@@ -152,7 +164,8 @@
     const qs = every.filter((q) => !q.apart);
     const pairs = pairsOf(tool, form, A, B);
     const points = byQuestion(pairs);
-    const of = (is) => points.filter((p) => p.is === is);
+    const total = points.length ? mean(points.map((p) => p.match)) : null;
+    const exact = points.filter((p) => p.match === 1);
     const blocks = [];
     const heading = (text, sub) => blocks.push({ type: 'heading', text, sub });
     const rows = (title, sub, items) => { if (items.length) { heading(title, sub); blocks.push({ type: 'rows', items }); } };
@@ -160,12 +173,11 @@
     const guessed = new Set((tool.guesses || []).flat());
 
     const past = [[n1, one], [n2, two]].filter(([, p]) => every.some((q) => q.apart && answered(p.answers[q.id]))).map(([n]) => n);
-    const lined = points.filter((p) => LINED_UP.has(p.is)).length;
     blocks.push({
       type: 'hero', icon: tool.ICON, line: past.length ? null : tool.LINE, level: null,
       kicker: tool.FORMS[form].name + ', ' + n1 + ' and ' + n2 + ', ' + when(date),
-      title: points.length ? 'You line up on ' + lined + ' of ' + points.length : 'Side by side',
-      text: pairs.length ? 'Counting a shared no as much as a shared yes.' : 'No five-point questions were answered by both of you.'
+      title: points.length ? percent(total) + ' match' : 'Side by side',
+      text: points.length ? 'Averaged over ' + points.length + ' question' + (points.length > 1 ? 's' : '') + '. The same answer is 100%, each step apart takes off 25%, and a shared no counts as much as a shared yes.' : 'No five-point questions were answered by both of you.'
     });
 
     const alerts = [];
@@ -189,10 +201,8 @@
     }
 
     if (pairs.length) {
-      heading('The overall picture', 'Only what you both answered is compared. A gap doesn’t mean anything by itself.');
-      blocks.push({ type: 'stack', items: [
-        ['Both yes', 'yes', 4], ['Within reach', 'reach', 3], ['Unsettled', 'loose', 2], ['Both no', 'no', 1], ['One yes, one no', 'apart', 'a']
-      ].map(([label, is, tone]) => ({ label, tone, count: of(is).length })) });
+      heading('The overall picture', 'Only what you both answered counts. The lists below rank every question by mismatch, widest first. Where one of you said no, the no is the answer: this isn’t a list to work through.');
+      blocks.push({ type: 'stack', items: TIERS.slice().reverse().map((t) => ({ label: t.name, tone: t.tone, count: points.filter((p) => tierOf(p.match) === t).length })) });
     }
 
     const themes = Object.entries(tool.TAGS).map(([, tag]) => {
@@ -200,13 +210,12 @@
       const mine = points.filter((p) => ids.has(p.q.id));
       const each = mine.flatMap((p) => p.ps);
       if (mine.length < 3) return null;
-      const good = mine.filter((p) => LINED_UP.has(p.is)).length;
       const apart = mine.filter((p) => p.is === 'apart').length;
-      const value = good / mine.length;
-      return { icon: tag.icon || '•', label: tag.name, value, big: good + '/' + mine.length, tone: Math.min(4, Math.floor(value * 5)), caption: apart ? apart + ' apart' : '', a: mean(each.map((p) => p.x)) / 4, b: mean(each.map((p) => p.y)) / 4 };
+      const value = mean(mine.map((p) => p.match));
+      return { icon: tag.icon || '•', label: tag.name, value, big: percent(value), tone: Math.min(4, Math.floor(value * 5)), caption: apart ? apart + ' yes against no' : '', a: mean(each.map((p) => p.x)) / 4, b: mean(each.map((p) => p.y)) / 4 };
     }).filter(Boolean).sort((x, y) => y.value - x.value);
     if (themes.length > 1) {
-      heading('Where you line up, by theme', 'How many answers match, yes or no. The strongest themes come first.');
+      heading('Match by theme', 'Scored the same way as the total. The strongest themes come first.');
       blocks.push({ type: 'meters', items: themes.map(({ icon, label, value, big, tone, caption }) => ({ icon, label, value, big, tone, caption })) });
       heading('How keen each of you is', 'Average answer by theme. Two long bars is shared appetite, and two short ones is shared distance.');
       blocks.push({ type: 'pairs', legend: [n1, n2], items: themes.map(({ icon, label, a, b }) => ({ icon, label, a, b })) });
@@ -215,7 +224,7 @@
     // One chip per question, saying which way round when it matters.
     const ways = (p) => n1 + ' ' + p.xSide + ', ' + n2 + ' ' + p.ySide;
     const chips = (title, sub, is, tone) => {
-      const items = of(is).map(({ q, ps }) => {
+      const items = exact.filter((p) => p.is === is).map(({ q, ps }) => {
         if (!ps[0].xSide) return q.q;
         const hit = ps.filter((p) => p.is === is);
         return q.q + (hit.length === 2 ? ' (both ways)' : ' (' + (ps.length === 2 ? 'only ' : '') + ways(hit[0]) + ')');
@@ -228,21 +237,23 @@
     // two ways got different answers.
     const answer = (v, first) => tool.SCALE[v][0] + (first ? ' (first: ' + first + ')' : '');
     const MARK = { yes: '✓', no: '✓', apart: '✕', reach: '…', loose: '…' };
-    const versus = (list) => list.map(({ q, ps }) => {
+    const versus = (list) => list.map(({ q, ps, is, match: m }) => {
       const [p, back] = ps;
+      const tags = [percent(m) + ' match', is === 'apart' && 'one yes, one no'].filter(Boolean);
       if (back && (p.x !== back.x || p.y !== back.y || p.xFirst !== back.xFirst || p.yFirst !== back.yFirst)) {
-        return { q: q.q, tags: [], lines: ps.map((w) => ({ text: MARK[w.is] + ' ' + n1 + ' ' + w.xSide + ': ' + answer(w.x, w.xFirst) + '. ' + n2 + ' ' + w.ySide + ': ' + answer(w.y, w.yFirst) })) };
+        return { q: q.q, tags, lines: ps.map((w) => ({ text: MARK[w.is] + ' ' + n1 + ' ' + w.xSide + ': ' + answer(w.x, w.xFirst) + '; ' + n2 + ' ' + w.ySide + ': ' + answer(w.y, w.yFirst) })) };
       }
-      return { q: q.q, tags: [], lines: [[n1, p.x, p.xSide, p.xFirst], [n2, p.y, p.ySide, p.yFirst]].map(([who, v, s, first]) => ({ tone: v, text: who + (back ? ', both ways' : s ? ', ' + s : '') + ': ' + answer(v, first) })) };
+      return { q: q.q, tags, lines: [[n1, p.x, p.xSide, p.xFirst], [n2, p.y, p.ySide, p.yFirst]].map(([who, v, s, first]) => ({ tone: v, text: who + (back ? ', both ways' : s ? ', ' + s : '') + ': ' + answer(v, first) })) };
     });
-    const gap = (point) => Math.max(...point.ps.map((p) => Math.abs(p.x - p.y)));
-    const widest = (list) => list.slice().sort((p, q) => gap(q) - gap(p));
-
-    chips('Yes, both of you', 'One of you wants it and the other is glad to, or you both do.', 'yes', 4);
-    rows('Within reach', 'Nobody said no. Someone needs something to happen first.', versus(of('reach')));
-    rows('Where you’re apart', 'One yes and one no, widest first. The no is the answer. This isn’t a list to work through.', versus(widest(of('apart'))));
-    rows('Unsettled', 'One “not yet” and one no. Go by the no for now.', versus(of('loose')));
-    chips('No, both of you', 'Agreement too. Off the list, with nothing to negotiate.', 'no', 1);
+    // Every five-point question once, ranked from the widest mismatch down.
+    const SUBS = {
+      'Opposite ends': 'About four steps apart, a hard no against a yes, please.',
+      'Far apart': 'About three steps apart.', Halfway: 'About two steps apart.', Close: 'About one step apart.'
+    };
+    TIERS.slice(0, 4).forEach((t) => rows(t.name, SUBS[t.name], versus(points.filter((p) => tierOf(p.match) === t))));
+    chips('Same answer: yes', 'A full match, both willing or both keen.', 'yes', 4);
+    rows('Same answer: not yet', 'A full match. Each of you needs something to happen first.', versus(exact.filter((p) => p.is === 'reach')));
+    chips('Same answer: no', 'A full match too. Off the list, with nothing to negotiate.', 'no', 1);
 
     // What one says about themselves, against what the other guessed.
     const guesses = [];
@@ -257,8 +268,8 @@
 
     const ones = qs.filter((q) => q.kind === 'one' && both(q) && !guessed.has(q.id) && (A[q.id].picks || [])[0] && (B[q.id].picks || [])[0]);
     const same = ones.filter((q) => A[q.id].picks[0] === B[q.id].picks[0]);
-    rows('Same answer', null, same.map((q) => ({ q: q.q, tags: [], lines: [{ text: A[q.id].picks[0] }] })));
-    rows('Different answers', 'Different isn’t wrong. These need a decision, or just to be known.', ones.filter((q) => !same.includes(q)).map((q) => ({
+    rows('Picked the same', null, same.map((q) => ({ q: q.q, tags: [], lines: [{ text: A[q.id].picks[0] }] })));
+    rows('Picked differently', 'Different isn’t wrong. These need a decision, or just to be known.', ones.filter((q) => !same.includes(q)).map((q) => ({
       q: q.q, tags: [], lines: [{ text: n1 + ': ' + A[q.id].picks[0] }, { text: n2 + ': ' + B[q.id].picks[0] }]
     })));
     rows('What each of you picked', null, qs.filter((q) => q.kind === 'many' && both(q) && (A[q.id].picks || []).length && (B[q.id].picks || []).length).map((q) => {
@@ -278,5 +289,5 @@
     return { title: tool.name, preheader: 'Your answers, side by side.', blocks };
   }
 
-  return { mean, clip, scales, when, questionsOf, answered, describe, clean, emailable, standing, pairsOf, compare };
+  return { mean, clip, scales, when, questionsOf, answered, describe, clean, emailable, standing, match, pairsOf, compare };
 });
