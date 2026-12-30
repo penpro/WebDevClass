@@ -133,7 +133,16 @@
     return pairs;
   }
 
-  // Two people's answers to one form, as a report. `brief` leaves out written
+  // The same points, one entry per question. A question that lines up one way
+  // round and not the other counts by the way that doesn't.
+  const WORST = ['apart', 'loose', 'reach', 'yes', 'no'];
+  function byQuestion(pairs) {
+    const map = new Map();
+    for (const p of pairs) map.set(p.q.id, [...(map.get(p.q.id) || []), p]);
+    return [...map.values()].map((ps) => ({ q: ps[0].q, ps, is: WORST.find((is) => ps.some((p) => p.is === is)) }));
+  }
+
+  // Two people's answers to one form, as a report. Each question appears once. `brief` leaves out written
   // answers, for email.
   function compare(tool, form, one, two, opts) {
     const { date = new Date(), brief = false } = opts || {};
@@ -142,7 +151,8 @@
     const every = questionsOf(tool.FORMS, form);
     const qs = every.filter((q) => !q.apart);
     const pairs = pairsOf(tool, form, A, B);
-    const of = (is) => pairs.filter((p) => p.is === is);
+    const points = byQuestion(pairs);
+    const of = (is) => points.filter((p) => p.is === is);
     const blocks = [];
     const heading = (text, sub) => blocks.push({ type: 'heading', text, sub });
     const rows = (title, sub, items) => { if (items.length) { heading(title, sub); blocks.push({ type: 'rows', items }); } };
@@ -150,19 +160,28 @@
     const guessed = new Set((tool.guesses || []).flat());
 
     const past = [[n1, one], [n2, two]].filter(([, p]) => every.some((q) => q.apart && answered(p.answers[q.id]))).map(([n]) => n);
-    const lined = pairs.filter((p) => LINED_UP.has(p.is)).length;
+    const lined = points.filter((p) => LINED_UP.has(p.is)).length;
     blocks.push({
       type: 'hero', icon: tool.ICON, line: past.length ? null : tool.LINE, level: null,
       kicker: tool.FORMS[form].name + ', ' + n1 + ' and ' + n2 + ', ' + when(date),
-      title: pairs.length ? 'You line up on ' + lined + ' of ' + pairs.length : 'Side by side',
+      title: points.length ? 'You line up on ' + lined + ' of ' + points.length : 'Side by side',
       text: pairs.length ? 'Counting a shared no as much as a shared yes.' : 'No five-point questions were answered by both of you.'
     });
 
     const alerts = [];
-    for (const [who, X] of [[n1, A], [n2, B]]) {
-      for (const q of every) if (X[q.id] && X[q.id].flag) alerts.push({ level: 'high', title: who + ' wants to talk about: ' + q.q, text: clip(X[q.id].note) || 'Flagged by hand.' });
-      for (const a of tool.attention(form, X)) if (a.level === 'high' && !a.flag) alerts.push({ level: 'high', title: who + ': ' + a.title, text: a.text });
+    const people = [[n1, A], [n2, B]];
+    for (const q of every) {
+      const flagged = people.filter(([, X]) => X[q.id] && X[q.id].flag);
+      if (!flagged.length) continue;
+      const notes = flagged.filter(([, X]) => X[q.id].note).map(([who, X]) => (flagged.length > 1 ? who + ': ' : '') + clip(X[q.id].note));
+      alerts.push({ level: 'high', title: (flagged.length > 1 ? 'You both want' : flagged[0][0] + ' wants') + ' to talk about: ' + q.q, text: notes.join(' ') || 'Flagged by hand.' });
     }
+    const raised = people.map(([who, X]) => [who, tool.attention(form, X).filter((a) => a.level === 'high' && !a.flag)]);
+    const same_ = (a) => (b) => a.title === b.title && a.text === b.text;
+    raised.forEach(([who, list], i) => list.forEach((a) => {
+      const shared = raised[1 - i][1].some(same_(a));
+      if (!shared || i === 0) alerts.push({ level: 'high', title: (shared ? 'Both of you' : who) + ': ' + a.title, text: a.text });
+    }));
     if (tool.crossAlerts) alerts.push(...tool.crossAlerts(A, B, n1, n2), ...tool.crossAlerts(B, A, n2, n1));
     if (alerts.length) {
       heading('Start here', 'Flags from either of you, and answers that need a conversation before anything else.');
@@ -178,12 +197,13 @@
 
     const themes = Object.entries(tool.TAGS).map(([, tag]) => {
       const ids = new Set(tag.ids.split(' '));
-      const mine = pairs.filter((p) => ids.has(p.q.id));
+      const mine = points.filter((p) => ids.has(p.q.id));
+      const each = mine.flatMap((p) => p.ps);
       if (mine.length < 3) return null;
       const good = mine.filter((p) => LINED_UP.has(p.is)).length;
       const apart = mine.filter((p) => p.is === 'apart').length;
       const value = good / mine.length;
-      return { icon: tag.icon || '•', label: tag.name, value, big: good + '/' + mine.length, tone: Math.min(4, Math.floor(value * 5)), caption: apart ? apart + ' apart' : '', a: mean(mine.map((p) => p.x)) / 4, b: mean(mine.map((p) => p.y)) / 4 };
+      return { icon: tag.icon || '•', label: tag.name, value, big: good + '/' + mine.length, tone: Math.min(4, Math.floor(value * 5)), caption: apart ? apart + ' apart' : '', a: mean(each.map((p) => p.x)) / 4, b: mean(each.map((p) => p.y)) / 4 };
     }).filter(Boolean).sort((x, y) => y.value - x.value);
     if (themes.length > 1) {
       heading('Where you line up, by theme', 'How many answers match, yes or no. The strongest themes come first.');
@@ -193,21 +213,30 @@
     }
 
     // One chip per question, saying which way round when it matters.
+    const ways = (p) => n1 + ' ' + p.xSide + ', ' + n2 + ' ' + p.ySide;
     const chips = (title, sub, is, tone) => {
-      const byId = new Map();
-      of(is).forEach((p) => byId.set(p.q.id, [...(byId.get(p.q.id) || []), p]));
-      const items = [...byId.values()].map((ps) => ps[0].q.q + (!ps[0].xSide ? '' : ps.length === 2 ? ' (both ways)' : ' (' + n1 + ' ' + ps[0].xSide + ', ' + n2 + ' ' + ps[0].ySide + ')'));
+      const items = of(is).map(({ q, ps }) => {
+        if (!ps[0].xSide) return q.q;
+        const hit = ps.filter((p) => p.is === is);
+        return q.q + (hit.length === 2 ? ' (both ways)' : ' (' + (ps.length === 2 ? 'only ' : '') + ways(hit[0]) + ')');
+      });
       if (!items.length) return;
       heading(title, sub);
       for (let i = 0; i < items.length; i += 60) blocks.push({ type: 'chips', tone, items: items.slice(i, i + 60) });
     };
-    const versus = (list) => list.map((p) => ({
-      q: p.q.q, tags: [],
-      lines: [[n1, p.x, p.xSide, p.xFirst], [n2, p.y, p.ySide, p.yFirst]].map(([who, v, s, first]) => ({
-        tone: v, text: who + (s ? ', ' + s : '') + ': ' + tool.SCALE[v][0] + (first ? '. First: ' + first : '')
-      }))
-    }));
-    const widest = (list) => list.slice().sort((p, q) => Math.abs(q.x - q.y) - Math.abs(p.x - p.y));
+    // One row per question: a line each, or a line for each way round when the
+    // two ways got different answers.
+    const answer = (v, first) => tool.SCALE[v][0] + (first ? ' (first: ' + first + ')' : '');
+    const MARK = { yes: '✓', no: '✓', apart: '✕', reach: '…', loose: '…' };
+    const versus = (list) => list.map(({ q, ps }) => {
+      const [p, back] = ps;
+      if (back && (p.x !== back.x || p.y !== back.y || p.xFirst !== back.xFirst || p.yFirst !== back.yFirst)) {
+        return { q: q.q, tags: [], lines: ps.map((w) => ({ text: MARK[w.is] + ' ' + n1 + ' ' + w.xSide + ': ' + answer(w.x, w.xFirst) + '. ' + n2 + ' ' + w.ySide + ': ' + answer(w.y, w.yFirst) })) };
+      }
+      return { q: q.q, tags: [], lines: [[n1, p.x, p.xSide, p.xFirst], [n2, p.y, p.ySide, p.yFirst]].map(([who, v, s, first]) => ({ tone: v, text: who + (back ? ', both ways' : s ? ', ' + s : '') + ': ' + answer(v, first) })) };
+    });
+    const gap = (point) => Math.max(...point.ps.map((p) => Math.abs(p.x - p.y)));
+    const widest = (list) => list.slice().sort((p, q) => gap(q) - gap(p));
 
     chips('Yes, both of you', 'One of you wants it and the other is glad to, or you both do.', 'yes', 4);
     rows('Within reach', 'Nobody said no. Someone needs something to happen first.', versus(of('reach')));
