@@ -177,7 +177,7 @@
       type: 'hero', icon: tool.ICON, line: past.length ? null : tool.LINE, level: null,
       kicker: tool.FORMS[form].name + ', ' + n1 + ' and ' + n2 + ', ' + when(date),
       title: points.length ? percent(total) + ' match' : 'Side by side',
-      text: points.length ? 'Averaged over ' + points.length + ' question' + (points.length > 1 ? 's' : '') + '. The same answer is 100%, each step apart takes off 25%, and a shared no counts as much as a shared yes.' : 'No five-point questions were answered by both of you.'
+      text: points.length ? 'Averaged over ' + points.length + ' question' + (points.length > 1 ? 's' : '') + '. The same answer is 100%, each step apart takes off 25%, and a shared no counts as much as a shared yes. Two people answering at random would average about 60%.' : 'No five-point questions were answered by both of you.'
     });
 
     const alerts = [];
