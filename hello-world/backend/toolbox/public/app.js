@@ -171,7 +171,7 @@ function home(message) {
   body.append(el('details', {}, el('summary', { text: 'Privacy and your data' }), privacy(),
     el('div', { class: 'row', style: 'margin:0 0 16px' }, action('Delete everything I’ve put here', async () => {
       if (!confirm('Delete your toolbox answers, links and profile for good? This can’t be undone.')) return;
-      await call('DELETE', '/me'); clearDrafts(); await refresh(); go('#/');
+      await call('DELETE', '/me'); clearDrafts(); clearPlaces(); await refresh(); go('#/');
     }, 'danger'))));
   app.replaceChildren(body);
 }
@@ -379,16 +379,87 @@ async function answers(id) {
     older.length > 0 && el('p', { class: 'small' }, 'Also from: ', older.map((x) => [el('a', { href: '#/answers/' + x.id, text: day(x.createdAt) }), ' '])))));
 }
 
+// The raw answers, one question at a time: no scores, nothing cut short. Questions
+// neither person answered are left out. One without an answer from one person says only
+// that, because a kept-back answer must look the same as a skipped one.
+const PLACE = 'toolbox:place:';
+function clearPlaces() {
+  try { Object.keys(sessionStorage).filter((k) => k.startsWith(PLACE)).forEach((k) => sessionStorage.removeItem(k)); } catch { /* storage blocked: nothing was kept */ }
+}
+function reviewer(tool, formId, me, them, key) {
+  const theirs = them.name === me.name ? them.name + ' (2)' : them.name;
+  const people = [[me.name, me.answers, theirs], [theirs, them.answers, me.name]];
+  const headings = {};
+  tool.FORMS[formId].sections.forEach((sec) => { let h = ''; sec.items.forEach((it) => { if (it.heading) h = it.heading; else headings[it.id] = h; }); });
+  // Trauma history is never put side by side. The line about it is always there, so it
+  // gives nothing away about whether anyone answered or shared any.
+  const every = E.questionsOf(tool.FORMS, formId);
+  const all = every.filter((q) => !q.apart);
+  const qs = all.filter((q) => people.some(([, A]) => E.answered(A[q.id])));
+  const apart = every.length > all.length && el('p', { class: 'soft small', text: 'Trauma history is never put side by side. Anything ' + them.name + ' shared is under “All of ' + them.name + '’s answers” below.' });
+  if (!qs.length) return el('div', { class: 'card' }, el('p', { text: 'No answers to go through yet.' }), apart);
+  let saved = null;
+  try { saved = sessionStorage.getItem(PLACE + key); } catch { /* storage blocked: start at the top */ }
+  let at = Math.max(0, qs.findIndex((q) => q.id === saved));
+
+  const answer = (q, [who, A, partner]) => {
+    const a = E.answered(A[q.id]) ? A[q.id] : null;
+    // "From you" means the partner, which is unclear once both answers share a page.
+    const named = { ...q, sides: q.sides && q.sides.map((x) => (x === 'From you' ? 'From ' + partner : x === 'From me' ? 'From ' + who : x)) };
+    return el('div', {}, el('h3', { text: who }), a
+      ? [E.describe(tool.SCALE, named, a).map((l) => el('p', {}, l.tone != null && dots(l.tone), l.text)),
+        a.note && el('p', { class: 'said', text: a.note }),
+        a.flag && el('p', {}, '📌 ', el('strong', { text: 'Talk about this one' }))]
+      : el('p', { class: 'soft', text: 'No answer' }));
+  };
+
+  const sections = [...new Set(qs.map((q) => q.section))];
+  const pick = el('select', { 'aria-label': 'Go to a question', onchange: (e) => show(Number(e.target.value)) },
+    sections.map((name) => el('optgroup', { label: name }, qs.map((q, i) => q.section === name && el('option', { value: String(i), text: (i + 1) + '. ' + q.q })))));
+  const back = button('Back', () => show(at - 1));
+  const next = button('Next', () => show(at + 1), 'main');
+  const card = el('div', { class: 'review', 'aria-live': 'polite' });
+  const skipped = all.length - qs.length;
+  const box = el('div', { class: 'card' }, el('div', { class: 'review-nav' }, back, pick, next), card,
+    skipped > 0 && el('p', { class: 'soft small', text: skipped + (skipped > 1 ? ' questions' : ' question') + ' neither of you answered ' + (skipped > 1 ? 'are' : 'is') + ' left out.' }), apart);
+
+  function show(n, first) {
+    at = n;
+    const q = qs[at];
+    try { sessionStorage.setItem(PLACE + key, q.id); } catch { /* the place lasts until the page closes */ }
+    pick.value = String(at);
+    back.disabled = at === 0;
+    next.disabled = at === qs.length - 1;
+    card.replaceChildren(
+      el('p', { class: 'soft small', text: [(at + 1) + ' of ' + qs.length, q.section, headings[q.id]].filter(Boolean).join(' · ') }),
+      el('h2', { text: q.q }), ...(q.hint ? [el('p', { class: 'hint', text: q.hint })] : []),
+      el('div', { class: 'two' }, people.map((p) => answer(q, p))));
+    // A long answer can leave the next question's top above the screen.
+    if (!first && box.getBoundingClientRect().top < 0) box.scrollIntoView();
+  }
+  show(at, true);
+  return box;
+}
+
+let compareMode = 'review';
 async function compare(link, tool, formId) {
   const pair = await call('GET', '/compare/' + [link, tool.id, formId].map(encodeURIComponent).join('/'));
   const status = el('span', { class: 'ok small', role: 'status' });
-  app.replaceChildren(wide(el('section', {}, el('h1', { text: tool.name + ', side by side' }),
-    el('div', { class: 'row', style: 'margin-top:16px' }, action('Email this to both of us', async () => {
+  const modes = [['review', 'Question by question'], ['summary', 'Scored summary']].map(([id, label]) => [id, button(label, () => { compareMode = id; draw(); }, 'mode')]);
+  const body = el('div');
+  const summary = () => [el('div', { class: 'row', style: 'margin-top:16px' }, action('Email this to both of us', async () => {
       if (!confirm('Email the comparison to you and ' + pair.them.name + '? Email is less private than this page and can’t be taken back. Written answers and anything about the past are left out.')) return;
       await call('POST', '/compare/' + [link, tool.id, formId].map(encodeURIComponent).join('/') + '/email');
       status.textContent = 'Sent to both of you.';
-    }), status),
-    reportNode(E.compare(tool, formId, pair.me, pair.them)),
+    }), status), reportNode(E.compare(tool, formId, pair.me, pair.them))];
+  function draw() {
+    modes.forEach(([id, b]) => b.setAttribute('aria-pressed', String(compareMode === id)));
+    body.replaceChildren(...(compareMode === 'review' ? [reviewer(tool, formId, pair.me, pair.them, [state.user.id, link, tool.id, formId].join('/'))] : summary()));
+    wide(body);
+  }
+  draw();
+  app.replaceChildren(wide(el('section', {}, el('h1', { text: tool.name + ', side by side' }),
+    el('div', { class: 'row', style: 'margin:16px 0' }, modes.map(([, b]) => b)), body,
     el('details', { style: 'max-width:none' }, el('summary', { text: 'All of ' + pair.them.name + '’s answers' }), reportNode(tool.buildReport(formId, pair.them.answers, null, pair.them.at))))));
 }
 
@@ -398,7 +469,7 @@ let flash = null;
 
 async function render() {
   tabs.replaceChildren(...(state ? [state.user.ready && button('Home', () => go('#/')), button('Sign out', async () => {
-    await request('POST', '/auth/logout'); state = null; location.hash = '#/'; render();
+    await request('POST', '/auth/logout'); clearPlaces(); state = null; location.hash = '#/'; render();
   })].filter(Boolean) : []));
   window.scrollTo(0, 0);
   if (!state) return landing();

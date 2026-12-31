@@ -27,6 +27,9 @@ After deploying a change to the nginx file, run
 - The server writes every email. Pages send ids, never content.
 - Sections marked `apart` (trauma history) are never compared or emailed.
   They only feed the trigger alerts on the page.
+- A comparison opens on the raw answers, one question at a time (`reviewer` in
+  `app.js`). An answer someone kept back must look the same there as a skipped
+  one: "No answer", and nothing more.
 - Without `SMTP_HOST`, nothing is sent and nobody can finish signing up. Without
   `PREVIEW_RESPONSES_KEY`, answers can't be saved.
 
